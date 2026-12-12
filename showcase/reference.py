@@ -10,11 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def baro_ranks() -> list[str]:
-    run = json.loads((ROOT / "benchmarks" / "prior.json").read_text())
-    row = next(row for row in run["cases"] if row["case"] == DEMO_CASE and row["method"] == "baro")
-    if row["status"] != "ok":
-        raise ValueError("No successful cached BARO result. Run make bench first.")
-    return list(row["ranks"])
+    ref = json.loads((ROOT / "benchmarks" / "demo_reference.json").read_text())
+    if ref["case"] != DEMO_CASE or "baro" not in ref["ranks"]:
+        raise ValueError("No cached BARO result for the demo case. Run make bench first.")
+    return list(ref["ranks"]["baro"])
 
 
 def main() -> None:

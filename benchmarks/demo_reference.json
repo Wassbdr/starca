@@ -1,0 +1,64 @@
+{
+ "case": "re2ob_checkoutservice_cpu_1",
+ "ranks": {
+  "baro": [
+   "redis",
+   "checkoutservice",
+   "emailservice",
+   "currencyservice",
+   "paymentservice",
+   "shippingservice",
+   "cartservice",
+   "recommendationservice",
+   "frontend",
+   "frontend-external",
+   "adservice",
+   "productcatalogservice"
+  ],
+  "nsigma": [
+   "checkoutservice",
+   "emailservice",
+   "shippingservice",
+   "cartservice",
+   "redis",
+   "recommendationservice",
+   "currencyservice",
+   "paymentservice",
+   "frontend",
+   "adservice",
+   "frontend-external",
+   "productcatalogservice"
+  ],
+  "e_diagnosis": [
+   "productcatalogservice",
+   "checkoutservice",
+   "shippingservice"
+  ],
+  "circa": [
+   "checkoutservice",
+   "adservice",
+   "emailservice",
+   "shippingservice",
+   "redis",
+   "productcatalogservice",
+   "currencyservice",
+   "frontend",
+   "cartservice",
+   "paymentservice",
+   "recommendationservice",
+   "frontend-external"
+  ],
+  "rcd": [
+   "checkoutservice",
+   "emailservice",
+   "shippingservice",
+   "paymentservice",
+   "currencyservice",
+   "adservice",
+   "frontend",
+   "cartservice",
+   "productcatalogservice",
+   "redis"
+  ]
+ }
+}

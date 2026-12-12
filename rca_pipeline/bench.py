@@ -26,6 +26,7 @@ from rca_pipeline.common import (
     set_reproducible,
     state_fingerprint,
 )
+from rca_pipeline.data import DEMO_CASE
 
 SYSTEMS = {"ob": "Online Boutique", "ss": "Sock Shop", "tt": "Train Ticket"}
 DISPLAY = {
@@ -545,6 +546,19 @@ def run(args: argparse.Namespace) -> None:
         "cases": records,
     }
     path.write_text(json.dumps(output, indent=2) + "\n")
+    # small tracked extract: the reference rankings that the showcase demo prints
+    demo = {
+        r["method"]: r["ranks"]
+        for r in records
+        if r["case"] == DEMO_CASE
+        and r["method"] != "sta"
+        and r["status"] == "ok"
+        and r["seed"] == args.seeds[0]
+    }
+    if demo:
+        (args.output / "demo_reference.json").write_text(
+            json.dumps({"case": DEMO_CASE, "ranks": demo}, indent=1) + "\n"
+        )
     outputs = [
         json.loads(p.read_text())
         for variant in VARIANTS
