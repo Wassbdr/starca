@@ -132,3 +132,28 @@ def test_default_model_ranks_metrics(serve_module, monkeypatch):
         result = client.post("/predict", json={**payload, "inject_time": 4})
         assert result.status_code == 400
         assert "Supply samples before and at or after" in result.json()["detail"]
+
+
+def test_predict_metrics_returns_every_reason(serve_module, monkeypatch):
+    monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
+    monkeypatch.setattr(serve_module, "_BUNDLE", None)
+    monkeypatch.setattr(serve_module, "_RANKER", None)
+    metrics = {
+        "time": [0, 1, 2, 3],
+        "cart_cpu": [1, 3, 9, 9],
+        "cart_mem": [5, 7, 2, 2],
+        "orders_cpu": [1, 2, 1, 2],
+    }
+    with TestClient(serve_module.app) as client:
+        body = client.post("/predict", json={"metrics": metrics, "inject_time": 2}).json()
+    cart = next(c for c in body["candidates"] if c["service"] == "cart")
+    assert cart["reasons"] == []  # constant after the start
+    metrics["cart_cpu"] = [1, 3, 9, 10]
+    metrics["cart_mem"] = [5, 7, 2, 3]
+    with TestClient(serve_module.app) as client:
+        body = client.post("/predict", json={"metrics": metrics, "inject_time": 2}).json()
+    cart = next(c for c in body["candidates"] if c["service"] == "cart")
+    assert cart["reasons"] == [
+        {"metric": "cpu", "before": 2.0, "after": 9.5, "deviation": 8.0, "direction": "up"},
+        {"metric": "mem", "before": 6.0, "after": 2.5, "deviation": -4.0, "direction": "down"},
+    ]

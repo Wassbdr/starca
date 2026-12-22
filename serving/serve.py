@@ -18,6 +18,7 @@ import logging
 import os
 import time
 import uuid
+from dataclasses import asdict
 from typing import List, Optional, Union
 
 import numpy as np
@@ -154,10 +155,20 @@ class MetricsRequest(BaseModel):
     top_k: int = Field(DEFAULT_TOP_K, ge=1, le=50)
 
 
+class PredictedReason(BaseModel):
+    metric: str
+    before: float
+    after: float
+    deviation: float
+    direction: str
+
+
 class PredictedCandidate(BaseModel):
     service: str
     score: float
     rank: int
+    # Empty for the legacy tensor request, which carries no readings to explain.
+    reasons: List[PredictedReason] = Field(default_factory=list)
 
 
 class PredictResponse(BaseModel):
@@ -291,8 +302,6 @@ def _predict_metrics(req: MetricsRequest, ranker: Ranker) -> PredictResponse:
     PREDICT_COUNTER.labels(status="ok").inc()
     return PredictResponse(
         model_version=ranker.version,
-        candidates=[
-            PredictedCandidate(service=c.service, score=c.score, rank=c.rank) for c in ranked
-        ],
+        candidates=[PredictedCandidate(**asdict(c)) for c in ranked],
         latency_ms=elapsed * 1000.0,
     )

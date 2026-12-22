@@ -16,6 +16,8 @@ for candidate in rank("examples/incident.csv", inject_time=1700000002, top_k=2):
     print(candidate.rank, candidate.service, candidate.score)
 ```
 
+Each candidate says why: up to three of its metrics, the most deviated first. The `Why` column shows the first one, such as `cpu 0.18 -> 0.81 (+63 sd)`: the median before the start, the median from the start on, and how far the farthest reading after the start lies from the mean before it, in standard deviations of the period before. `--json`, the Python `reasons` field and the `/predict` response list all of them with their direction, `up` or `down`. Metrics that stay constant before or after the start are never listed.
+
 Scores are relative to this incident, not probabilities. Check the leading service against deployment changes, errors, and upstream dependencies. If the root service has no metric in the export, the model cannot return it.
 
 ## From Prometheus

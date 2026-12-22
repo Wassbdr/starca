@@ -5,6 +5,19 @@ import json
 import logging
 import sys
 from dataclasses import asdict
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from rca_pipeline.ranking import Candidate
+
+
+def _why(candidate: "Candidate") -> str:
+    """Summarize the most deviated metric; --json lists the others."""
+    if not candidate.reasons:
+        return "-"
+    top = candidate.reasons[0]
+    digits = 1 if abs(top.deviation) < 10 else 0
+    return f"{top.metric} {top.before:.3g} -> {top.after:.3g} ({top.deviation:+.{digits}f} sd)"
 
 
 def main() -> None:
@@ -43,9 +56,12 @@ def main() -> None:
     if args.json:
         print(json.dumps([asdict(candidate) for candidate in candidates], allow_nan=False))
     else:
-        print("Rank  Service  Score")
+        print("Rank  Service  Score  Why")
         for candidate in candidates:
-            print(f"{candidate.rank:>4}  {candidate.service}  {candidate.score:.4f}")
+            print(
+                f"{candidate.rank:>4}  {candidate.service}  {candidate.score:.4f}  "
+                f"{_why(candidate)}"
+            )
 
 
 if __name__ == "__main__":

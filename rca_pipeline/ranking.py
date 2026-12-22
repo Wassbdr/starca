@@ -30,6 +30,18 @@ from rca_pipeline.model_sta import SelectThenAnalyze
 
 DEFAULT_BUNDLE = Path(__file__).with_name("re1.pt")
 STAT_WEIGHT = 0.5
+MAX_REASONS = 3
+
+
+@dataclass(frozen=True)
+class Reason:
+    """How one metric moved: medians on each side of the start and its farthest reading."""
+
+    metric: str
+    before: float
+    after: float
+    deviation: float  # farthest reading after the start, in standard deviations of before
+    direction: str  # "up" or "down"
 
 
 @dataclass(frozen=True)
@@ -37,30 +49,49 @@ class Candidate:
     service: str
     score: float
     rank: int
+    reasons: tuple[Reason, ...] = ()
 
 
 def _standardize(scores: np.ndarray) -> np.ndarray:
     return (scores - scores.mean()) / max(scores.std(), 1e-6)
 
 
-def _peak_deviations(window: pd.DataFrame, cut: int) -> dict[str, float]:
-    """Largest |z| after the cut for each metric that varies on both sides of it."""
+def _deviations(window: pd.DataFrame, cut: int) -> dict[str, Reason]:
+    """Describe, per column, each metric that varies on both sides of the cut."""
     columns = [name for name in window.columns if "_" in name]
     values = window[columns].to_numpy(dtype=np.float64)
     mask = window.time.to_numpy() < cut
     before, after = values[mask], values[~mask]
     varying = (before != before[0]).any(axis=0) & (after != after[0]).any(axis=0)
     spread = before.std(axis=0)
-    peaks = np.abs(after - before.mean(axis=0)).max(axis=0) / np.where(spread > 0, spread, 1)
-    return {name: float(peak) for name, peak, keep in zip(columns, peaks, varying) if keep}
+    offsets = (after - before.mean(axis=0)) / np.where(spread > 0, spread, 1)
+    peaks = offsets[np.abs(offsets).argmax(axis=0), np.arange(len(columns))]
+    medians = zip(np.median(before, axis=0), np.median(after, axis=0))
+    return {
+        name: Reason(
+            # A merged "-db" column keeps its full name, so that it stays identifiable.
+            name.removeprefix(f"{service_name(name)}_"),
+            float(low),
+            float(high),
+            float(peak),
+            "up" if peak > 0 else "down",
+        )
+        for name, (low, high), peak, keep in zip(columns, medians, peaks, varying)
+        if keep
+    }
 
 
-def _statistical_scores(peaks: dict[str, float], names: tuple[str, ...]) -> np.ndarray:
+def _statistical_scores(deviations: dict[str, Reason], names: tuple[str, ...]) -> np.ndarray:
     strongest = dict.fromkeys(names, 0.0)
-    for column, peak in peaks.items():
+    for column, reason in deviations.items():
         service = service_name(column)
-        strongest[service] = max(strongest[service], peak)
+        strongest[service] = max(strongest[service], abs(reason.deviation))
     return np.log1p(np.array([strongest[name] for name in names]))
+
+
+def _reasons(deviations: dict[str, Reason], service: str) -> tuple[Reason, ...]:
+    mine = [reason for column, reason in deviations.items() if service_name(column) == service]
+    return tuple(sorted(mine, key=lambda r: abs(r.deviation), reverse=True)[:MAX_REASONS])
 
 
 class Ranker:
@@ -116,12 +147,15 @@ class Ranker:
                 "Add at least one metric column named service_metric, such as checkout_cpu."
             )
         sample = prepare(Case(Path("."), "", "", "", ""), window, inject_time, "relative")
-        peaks = _peak_deviations(window, inject_time)
-        statistical = _standardize(_statistical_scores(peaks, sample.names))
+        deviations = _deviations(window, inject_time)
+        statistical = _standardize(_statistical_scores(deviations, sample.names))
         scores = self._model_scores(sample) + STAT_WEIGHT * statistical
         order = np.argsort(-scores, kind="stable")[:top_k]
         return [
-            Candidate(sample.names[i], float(scores[i]), place) for place, i in enumerate(order, 1)
+            Candidate(
+                sample.names[i], float(scores[i]), place, _reasons(deviations, sample.names[i])
+            )
+            for place, i in enumerate(order, 1)
         ]
 
 
