@@ -287,7 +287,7 @@ Il n'y a pas de modèle universellement supérieur. Le choix optimal dépend du 
 | Cluster K8s réel, logs + traces disponibles | **STA-MM** | Seul modèle avec gain MM sur cluster (Avg@1=0.772) |
 | Données RCAEval publiques + modalités | Éviter MM | Résultat négatif robuste, variance élevée |
 | Gray failures (pannes dégradées, signal faible) | **GATv2 + gray_failure_detector** | STA peut rater la RC si elle sort du top-k |
-| Contrainte de latence forte (inférence temps réel) | **STA** | ~3.4 ms vs ~3.0 ms à N=100 (comparable), mais scalabilité meilleure |
+| Contrainte de latence forte (inférence temps réel) | **STA** | ~3.4 ms vs ~3.0 ms à N=100 (comparable) ; l'avantage O(N+k²) reste théorique, voir `results/scaling_benchmark.json` |
 
 ### Synthèse
 

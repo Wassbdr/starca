@@ -67,7 +67,7 @@ SockShop, Online Boutique); (iii)~a live 14-service sock-shop deployment on a
 private Kubernetes cluster with Chaos Mesh fault injection; and (iv)~a
 50-service synthetic-but-real deployment on the same cluster. Four findings, all
 reproducible from released code and seeds. \textbf{(i)}~\STA{}'s $O(N+k^2)$
-design keeps per-query latency \emph{flat} as $N$ grows; its accuracy edge over
+design has a theoretical $O(N+k^2)$ cost (measured latency grows with $N$); its accuracy edge over
 attention/full-graph models is real but \emph{modest and shrinks under
 scrutiny} --- from $+6.2$ to $+2.3$ percentage points (pp) \Avg{1} at $N{=}100$
 when moving from 5 to 10 seeds, though it holds in direction (and reaches

@@ -2,7 +2,7 @@
 
 When one microservice fails, the services around it start failing too, and alerts fire everywhere. starca reads the metrics recorded around the incident and ranks the services by how likely each one is to be the origin.
 
-It uses a graph neural network in two steps (Select-Then-Analyze, STA): it first picks k suspect services, then analyzes only their subgraph, for a cost of O(N+k²) instead of O(N²). It comes with its MLOps pipeline: FastAPI and Prometheus serving, an MLflow `@champion`/`@challenger` registry with manual promotion, drift detection and a Helm chart.
+It uses a graph neural network in two steps (Select-Then-Analyze, STA): it first picks k suspect services, then analyzes only their subgraph, for a theoretical cost of O(N+k²) instead of O(N²). It comes with its MLOps pipeline: FastAPI and Prometheus serving, an MLflow `@champion`/`@challenger` registry with manual promotion, drift detection and a Helm chart.
 
 On 375 public rankings per system (RCAEval `RE1`, 125 incidents, 3 seeds, grouped cross-validation), the right service comes first with an `AC@1` of 0.819 to 0.939, against 0.592 to 0.856 for the best reference method on each system ([table](#measured-results-and-limits), [source](benchmarks/results.md)). The ranker measured here is STA plus a statistical change score.
 
@@ -70,7 +70,16 @@ The packaged model and this benchmark get no service call graph, only metrics. N
 | `RE1` Sock Shop | **0.939 ± 0.015** | **0.983 ± 0.005** | 0.856 (Nsigma) | 0.958 (Nsigma) | **+0.083** [+0.024, +0.144], p=0.006 |
 | `RE1` Train Ticket | **0.819 ± 0.025** | **0.925 ± 0.017** | 0.592 (BARO) | 0.814 (BARO) | **+0.227** [+0.157, +0.299], p=0.0001 |
 
-Speed on one CPU thread: the median STA ranking takes 15 to 94 ms per incident. The CIRCA and RCD baselines take 3 to 24 s on Online Boutique and Sock Shop, and much longer on Train Ticket, up to the 1800 s budget ([source](benchmarks/results.md)). Against a full-graph GCN, STA is not faster on small graphs: 1.52 ms against 0.85 ms at 14 services, 3.11 ms against 5.33 ms at 500. STA adds 3.78 ms per 1,000 services, the GCN 4.33 ms ([`results/scaling_benchmark.json`](results/scaling_benchmark.json), `make scaling`).
+Speed on one CPU thread: the median STA ranking takes 15 to 94 ms per incident. The CIRCA and RCD baselines take 3 to 24 s on Online Boutique and Sock Shop, and much longer on Train Ticket, up to the 1800 s budget ([source](benchmarks/results.md)). 
+
+The O(N+k²) cost against O(N²) is theoretical. The measured times below, on synthetic graphs, do not demonstrate it: STA and a full-graph GCN are about even on large graphs, and the GCN is faster on small ones ([`results/scaling_benchmark.json`](results/scaling_benchmark.json), `make scaling`).
+
+| Services | STA, median ms | Full-graph GCN, median ms |
+|---:|---:|---:|
+| 14 | 1.52 | 0.85 |
+| 500 | 3.11 | 5.33 |
+| 1000 | 5.11 | 4.89 |
+| 2000 | 9.04 | 9.55 |
 
 ### 2. Zero-shot transfer to unseen fault families (`RE2` resource/network, `RE3` code bugs)
 
