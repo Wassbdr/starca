@@ -1,5 +1,7 @@
 """Rank microservice root causes or run the public RCAEval benchmark."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import logging
@@ -14,7 +16,7 @@ if TYPE_CHECKING:
     from rca_pipeline.ranking import Candidate, Reason
 
 
-def _describe(reason: "Reason") -> str:
+def _describe(reason: Reason) -> str:
     size = "flat before"
     if reason.deviation is not None:
         digits = 1 if abs(reason.deviation) < 10 else 0
@@ -22,7 +24,7 @@ def _describe(reason: "Reason") -> str:
     return f"{reason.metric} {reason.before:.3g} -> peak {reason.peak:.3g} ({size})"
 
 
-def _why(candidate: "Candidate") -> str:
+def _why(candidate: Candidate) -> str:
     """Summarize the most deviated metric and the first that left a flat level."""
     if not candidate.reasons:
         return "-"
@@ -31,7 +33,7 @@ def _why(candidate: "Candidate") -> str:
     return "; ".join(map(_describe, shown))
 
 
-def _agreement(first: str, frame: "pd.DataFrame", cut: float) -> str:
+def _agreement(first: str, frame: pd.DataFrame, cut: float) -> str:
     """Say whether nsigma puts the same service first as sta."""
     from rca_pipeline.ranking import _default_ranker
 
@@ -42,13 +44,13 @@ def _agreement(first: str, frame: "pd.DataFrame", cut: float) -> str:
     return "nsigma agrees" if other == first else f"nsigma puts {other} first: check both"
 
 
-def _read_stdin() -> "pd.DataFrame":
+def _read_stdin() -> pd.DataFrame:
     from rca_pipeline.ranking import read_export
 
     return read_export(sys.stdin)
 
 
-def _load(source: str, start: str | None) -> "tuple[pd.DataFrame, float]":
+def _load(source: str, start: str | None) -> tuple[pd.DataFrame, float]:
     """Load the incident and print its warnings on standard error, which keeps JSON clean."""
     from rca_pipeline.ranking import checked_incident
     from rca_pipeline.timeline import RankingWarning
