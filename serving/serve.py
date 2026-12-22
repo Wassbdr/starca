@@ -205,6 +205,7 @@ def info():
     if _RANKER is not None:
         return {
             "model_version": _RANKER.version,
+            "fingerprint": _RANKER.fingerprint,
             "request": "metrics",
             "rows_per_side": _RANKER.rows,
         }

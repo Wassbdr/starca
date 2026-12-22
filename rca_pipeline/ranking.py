@@ -1,4 +1,9 @@
-"""Rank services in a metrics export using the packaged RE1 model."""
+"""Rank services in a metrics export using the packaged RE1 ensemble.
+
+The score of a service is the mean over the packaged models of their standardized STA
+scores, plus STAT_WEIGHT times a standardized statistical score: log1p of the largest
+|z| its metrics reach after the incident start.
+"""
 
 from __future__ import annotations
 
@@ -12,11 +17,19 @@ import numpy as np
 import pandas as pd
 import torch
 
-from rca_pipeline.bench_data import Case, candidates, observation_window, read_metrics
-from rca_pipeline.bench_sta import METRICS, FittedSTA, incident_logits, prepare
+from rca_pipeline.bench_data import (
+    Case,
+    candidates,
+    observation_window,
+    read_metrics,
+    service_name,
+)
+from rca_pipeline.bench_sta import METRICS, FittedSTA, Incident, incident_logits, prepare
+from rca_pipeline.common import state_fingerprint
 from rca_pipeline.model_sta import SelectThenAnalyze
 
 DEFAULT_BUNDLE = Path(__file__).with_name("re1.pt")
+STAT_WEIGHT = 0.5
 
 
 @dataclass(frozen=True)
@@ -26,6 +39,30 @@ class Candidate:
     rank: int
 
 
+def _standardize(scores: np.ndarray) -> np.ndarray:
+    return (scores - scores.mean()) / max(scores.std(), 1e-6)
+
+
+def _peak_deviations(window: pd.DataFrame, cut: int) -> dict[str, float]:
+    """Largest |z| after the cut for each metric that varies on both sides of it."""
+    columns = [name for name in window.columns if "_" in name]
+    values = window[columns].to_numpy(dtype=np.float64)
+    mask = window.time.to_numpy() < cut
+    before, after = values[mask], values[~mask]
+    varying = (before != before[0]).any(axis=0) & (after != after[0]).any(axis=0)
+    spread = before.std(axis=0)
+    peaks = np.abs(after - before.mean(axis=0)).max(axis=0) / np.where(spread > 0, spread, 1)
+    return {name: float(peak) for name, peak, keep in zip(columns, peaks, varying) if keep}
+
+
+def _statistical_scores(peaks: dict[str, float], names: tuple[str, ...]) -> np.ndarray:
+    strongest = dict.fromkeys(names, 0.0)
+    for column, peak in peaks.items():
+        service = service_name(column)
+        strongest[service] = max(strongest[service], peak)
+    return np.log1p(np.array([strongest[name] for name in names]))
+
+
 class Ranker:
     def __init__(self, bundle: Path = DEFAULT_BUNDLE) -> None:
         with warnings.catch_warnings():
@@ -33,19 +70,30 @@ class Ranker:
                 "ignore", message="TypedStorage is deprecated.*", module=r"torch\._utils"
             )
             state = torch.load(bundle, map_location="cpu", weights_only=True)
-        model = SelectThenAnalyze(
-            num_features=len(METRICS),
-            hidden_dim=state["hidden_dim"],
-            k=state["k"],
-        )
-        model.load_state_dict(state["state"])
-        model.eval()
-        self._fitted = FittedSTA(
-            model, torch.empty((2, 0), dtype=torch.long), state["mean"], state["scale"]
+        # Bundles built before the ensemble hold one model under "state".
+        states = state.get("states") or [state["state"]]
+        self._models = [self._load(weights, state) for weights in states]
+        self.fingerprint = state_fingerprint(
+            torch.nn.ModuleList([fitted.model for fitted in self._models])
         )
         self._lock = Lock()
         self.version: str = state["version"]
         self.rows: int = state["rows"]
+
+    @staticmethod
+    def _load(weights: dict, bundle: dict) -> FittedSTA:
+        model = SelectThenAnalyze(
+            num_features=len(METRICS), hidden_dim=bundle["hidden_dim"], k=bundle["k"]
+        )
+        model.load_state_dict(weights)
+        model.eval()
+        edges = torch.empty((2, 0), dtype=torch.long)
+        return FittedSTA(model, edges, bundle["mean"], bundle["scale"])
+
+    def _model_scores(self, sample: Incident) -> np.ndarray:
+        with self._lock:
+            logits = [incident_logits(fitted, sample)[0].numpy() for fitted in self._models]
+        return np.mean([_standardize(values) for values in logits], axis=0)
 
     def rank(self, frame: pd.DataFrame, *, inject_time: int, top_k: int = 3) -> list[Candidate]:
         if top_k < 1:
@@ -67,13 +115,13 @@ class Ranker:
             raise ValueError(
                 "Add at least one metric column named service_metric, such as checkout_cpu."
             )
-        sample = prepare(Case(Path("."), "", "", "", ""), window, inject_time, "prior")
-        with self._lock:
-            logits, _ = incident_logits(self._fitted, sample)
-        indices = logits.argsort(descending=True, stable=True)[:top_k].tolist()
+        sample = prepare(Case(Path("."), "", "", "", ""), window, inject_time, "relative")
+        peaks = _peak_deviations(window, inject_time)
+        statistical = _standardize(_statistical_scores(peaks, sample.names))
+        scores = self._model_scores(sample) + STAT_WEIGHT * statistical
+        order = np.argsort(-scores, kind="stable")[:top_k]
         return [
-            Candidate(sample.names[i], float(logits[i]), place)
-            for place, i in enumerate(indices, 1)
+            Candidate(sample.names[i], float(scores[i]), place) for place, i in enumerate(order, 1)
         ]
 
 
