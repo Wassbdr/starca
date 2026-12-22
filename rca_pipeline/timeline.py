@@ -170,8 +170,8 @@ def resolve_start(frame: pd.DataFrame, given: float | str | datetime | None) -> 
     if abs(estimate - cut) > max(60 / unit, 4 * step):
         warnings.warn(
             f"Warning: the metrics change most at {describe_time(estimate, times)}, far from "
-            f"the start given, {describe_time(cut, times)}. Ranking uses the start given; "
-            "check it.",
+            f"the start given, {describe_time(cut, times)}. Ranking uses the start given. "
+            "This estimate is often wrong: check the start only if you are unsure of it.",
             RankingWarning,
             stacklevel=4,
         )
