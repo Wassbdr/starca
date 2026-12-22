@@ -439,7 +439,7 @@ Table 1 reports performance across graph sizes N ∈ {20, 50, 100} on Barabási-
 | STGCN+GIB | 0.471 ± 0.097 | 0.557 ± 0.105 | 0.587 ± 0.093 | 0.532 ± 0.094 | 0.521 ± 0.101 |
 | Full-Graph GCN | 0.466 ± 0.042 | 0.537 ± 0.039 | 0.567 ± 0.037 | 0.521 ± 0.038 | 0.508 ± 0.041 |
 
-**Analysis.** At N=20, GATv2 and Full-Graph GCN marginally outperform STA (0.828-0.830 vs. 0.805). At this scale, k=5 ≈ N/4, and the selected subgraph captures most of the graph's connectivity; the selection bottleneck provides little benefit while introducing variance from the Gumbel selection noise. From N=50, STA's efficiency advantage materializes: STA achieves 0.589 vs. GATv2's 0.571 (+1.8 pp). At N=100, the gap widens to +6.3 pp (0.552 vs. 0.490). Random Forest collapses at N=100 (0.065), confirming that non-structural approaches do not generalize to large heterogeneous graphs.
+**Analysis.** At N=20, GATv2 and Full-Graph GCN marginally outperform STA (0.828-0.830 vs. 0.805). At this scale, k=5 ≈ N/4, and the selected subgraph captures most of the graph's connectivity; the selection bottleneck provides little benefit while introducing variance from the Gumbel selection noise. From N=50, STA's accuracy advantage materializes: STA achieves 0.589 vs. GATv2's 0.571 (+1.8 pp). At N=100, the gap widens to +6.3 pp (0.552 vs. 0.490). Random Forest collapses at N=100 (0.065), confirming that non-structural approaches do not generalize to large heterogeneous graphs.
 
 The high variance of STGCN+GIB at N=100 (±0.097) reflects optimization instability when the hard GIB mask must identify a single root cause among 100 nodes-exactly the regime where STA's softer early selection is more stable.
 
@@ -706,7 +706,7 @@ The Alertmanager instance is the one already deployed by the cluster's `kube-pro
 
 ### 8.1 STA efficiency by graph size
 
-The evidence is consistent: STA's O(N + k²) advantage is measurable from N=50 and substantial at N=100 (+6.3 pp Avg@1 over GATv2). Below N=20, the selection bottleneck provides no benefit-k approaches N, the subgraph extraction is effectively a no-op, and the additional Gumbel noise of the STESelector introduces variance.
+The evidence is consistent: STA's accuracy advantage is measurable from N=50 and substantial at N=100 (+6.3 pp Avg@1 over GATv2). Below N=20, the selection bottleneck provides no benefit-k approaches N, the subgraph extraction is effectively a no-op, and the additional Gumbel noise of the STESelector introduces variance.
 
 For practical deployment: systems with fewer than 20 instrumented services should prefer GATv2 for its simplicity and lower hyperparameter sensitivity. Systems with 50+ services can prefer STA for a modest accuracy gain. Its O(N + k²) cost is theoretical: measured per-query latency grows with N and is close to a full-graph GCN at N=1000 and N=2000 (`results/scaling_benchmark.json`).
 
@@ -794,7 +794,7 @@ Both A/B harnesses are released alongside the paper: `rca_pipeline/detector_ab_h
 
 ### 7.5 N=50 Real-Cluster Validation
 
-The asymptotic claim-STA outperforms full-graph models at large N-was previously empirically validated only on synthetic Barabási-Albert graphs (Section 7.1). To close that gap, I deployed a synthetic-but-real microservice topology of 50 services on the Devoteam ObservIT cluster: 50 FastAPI pods (`python:3.9-slim` + ConfigMap, no custom image), wired together according to the BA-like dependency graph in `rca_pipeline/k8s_massive/topology_N50.json` (141 directed edges). Each service forwards incoming requests to its declared upstreams, producing realistic call-graph fan-out under Locust load. The deployment manifest, dummy service implementation, and the topology generator are all in `rca_pipeline/k8s_massive/`.
+The large-N claim-STA outperforms full-graph models at large N-was previously empirically validated only on synthetic Barabási-Albert graphs (Section 7.1). To close that gap, I deployed a synthetic-but-real microservice topology of 50 services on the Devoteam ObservIT cluster: 50 FastAPI pods (`python:3.9-slim` + ConfigMap, no custom image), wired together according to the BA-like dependency graph in `rca_pipeline/k8s_massive/topology_N50.json` (141 directed edges). Each service forwards incoming requests to its declared upstreams, producing realistic call-graph fan-out under Locust load. The deployment manifest, dummy service implementation, and the topology generator are all in `rca_pipeline/k8s_massive/`.
 
 I injected four Chaos Mesh scenarios covering the three failure types (Section 3.1):
 
@@ -833,7 +833,7 @@ Each scenario ran for 60 s of healthy baseline + 60 s of anomaly under 20 concur
 
 **Absolute level is below RCAEval baselines, expected.** At Avg@1 = 0.437, STA is below the RCAEval-reported BARO (0.71) and E-Diagnosis (0.64). Three protocol factors keep this comparison non-isoperimeter: (i) the topology, while N=50, is a synthetic dependency graph, not a production microservice application; (ii) only one chaos repetition per scenario was collected, producing a small dataset (137 windows total); (iii) the baseline references come from N=5 RCAEval, a very different graph-size regime. The relevant comparison here is **STA vs. GATv2 under the same protocol**, where STA wins.
 
-**Practical takeaway: the asymptotic claim transfers from synthetic to real at the same N.** Section 7.1 showed STA +6.3 pp over GATv2 at N=100 on synthetic BA graphs. Section 7.5 shows STA +5.8 pp over GATv2 at N=50 on a real Kubernetes cluster. Both gaps are in the same direction, of similar magnitude, and beyond the noise envelope. The structural argument for STA at large N is no longer purely synthetic.
+**Practical takeaway: the large-N accuracy claim transfers from synthetic to real at the same N.** Section 7.1 showed STA +6.3 pp over GATv2 at N=100 on synthetic BA graphs. Section 7.5 shows STA +5.8 pp over GATv2 at N=50 on a real Kubernetes cluster. Both gaps are in the same direction, of similar magnitude, and beyond the noise envelope. The structural argument for STA at large N is no longer purely synthetic.
 
 ### 8.5 Limitations
 
@@ -857,7 +857,7 @@ I list the limitations explicitly so that the contributions can be judged for wh
 
 I presented STA (Select-Then-Analyze), an early-bottleneck GNN for microservice root cause analysis that achieves O(N + k²) complexity by selecting a compact candidate subgraph before deep spatio-temporal analysis. My systematic evaluation across synthetic graphs, three RCAEval datasets, and a live Kubernetes cluster yields three durable findings:
 
-**Finding 1.** STA's asymptotic efficiency advantage is empirically confirmed at N≥50 both on synthetic Barabási-Albert graphs (+6.3 pp Avg@1 over GATv2 at N=100, Table 1) and on a real Kubernetes deployment of 50 instrumented services on the Devoteam ObservIT cluster (+5.8 pp Avg@1 at N=50, Table 14). The two gaps are in the same direction, of similar magnitude, and both exceed the standard-deviation envelope. The synthetic-to-real transfer that was the main open empirical question of earlier iterations of this work is now addressed: STA's structural complexity advantage is no longer purely an inference from BA simulations. At N≤14 - the scale of the public RCAEval datasets and the sock-shop deployment - STA and GATv2 remain within noise of one another, confirming that the bottleneck design needs the large-N regime to express itself.
+**Finding 1.** STA's accuracy advantage is observed at N≥50 both on synthetic Barabási-Albert graphs (+6.3 pp Avg@1 over GATv2 at N=100, Table 1) and on a real Kubernetes deployment of 50 instrumented services on the Devoteam ObservIT cluster (+5.8 pp Avg@1 at N=50, Table 14). The two gaps are in the same direction, of similar magnitude, and both exceed the standard-deviation envelope. The synthetic-to-real transfer that was the main open empirical question of earlier iterations of this work is now addressed: STA's accuracy advantage is no longer purely an inference from BA simulations. Its O(N + k²) cost remains theoretical: no speed advantage is demonstrated. At N≤14 - the scale of the public RCAEval datasets and the sock-shop deployment - STA and GATv2 remain within noise of one another, confirming that the bottleneck design needs the large-N regime to express itself.
 
 **Finding 2.** Multimodal fusion (metrics + logs + traces) does not improve-and often degrades-performance on RCAEval datasets. This negative result is consistent across models and datasets, and is consistent with the hypothesis that log/trace quality in controlled experimental environments is insufficient to provide discriminative signal beyond metrics. On a live cluster with richer observability, STA-MM shows no regression and reduced variance, suggesting that data quality is the rate-limiting factor.
 

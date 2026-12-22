@@ -531,8 +531,9 @@ inference under $3.5$~ms.}
 \includegraphics[width=\linewidth]{figures/scaling.pdf}
 \caption{Scaling on synthetic BA graphs (5 seeds, $\pm\sigma$).
 (a)~\STA{} is the only model whose \Avg{1} lead grows with $N$;
-(b)~per-query latency grows with $N$ for all models; the $O(N+k^2)$ cost
-of \STA{} is theoretical.}
+(b)~from $N{=}20$ to $100$, the latency of \STA{} varies little and stays the
+highest; measurements up to $N{=}2000$ are in
+\texttt{results/scaling\_benchmark.json}.}
 \label{fig:scaling}
 \end{figure}
 
@@ -804,7 +805,7 @@ synthetic and RCAEval suites at 10 seeds
 (Table~\ref{tab:stability}). First, the bootstrap CIs become reliable
 (\texttt{seed\_level\_bootstrap\_reliable = true} across all metrics).
 Second, \STA{}'s lead over \GATv{} at $N{=}100$ shrinks from $+6.2$ to
-$+2.3$ pp: the asymptotic advantage holds in direction but is more modest than
+$+2.3$ pp: the accuracy advantage holds in direction but is more modest than
 the 5-seed point estimate suggested. \STA{} still clearly beats \Late{}, whose
 $N{=}100$ \Avg{1} degrades further to $32.9 \pm 19.0$. At $N{=}5$ the
 conclusion is \emph{reinforced} rather than overturned: on TrainTicket \STA{}
@@ -839,7 +840,7 @@ as \texttt{paper\_benchmark\_*\_10seed.json}.}
 \section{Discussion}
 \label{sec:discussion}
 
-\textbf{Scaling holds end-to-end.} The $+5{-}9$ pp \Avg{1} advantage of
+\textbf{The large-$N$ accuracy gain holds on the cluster.} The $+5{-}9$ pp \Avg{1} advantage of
 \STA{} over $O(N^2)$ baselines is replicated on real cluster traffic at
 $N{=}50$ with $4.6\times$ lower variance (Tables~\ref{tab:sim}, \ref{tab:n50}).
 The early bottleneck is therefore not a synthetic artifact.
@@ -893,7 +894,7 @@ We presented \STA{}, an early-bottleneck spatio-temporal GNN for RCA in
 microservice meshes that pushes spatial cost from $O(N^2)$ to $O(N + k^{2})$
 through a Straight-Through Gumbel top-$k$ selector regularized by an
 asymmetric Variational GIB. Under a single 5-seed deterministic protocol,
-\STA{} replicates its synthetic asymptotic advantage on the live
+\STA{} replicates its synthetic accuracy advantage on the live
 $N{=}50$ cluster ($+5.7$ pp \Avg{1}, $4.6\times$ lower spread), matches
 strong attention baselines at small $N$, and exposes a clean architectural
 trade-off vs.\ \GATv{} along the hard/gray vs.\ cascade axis. We also report
