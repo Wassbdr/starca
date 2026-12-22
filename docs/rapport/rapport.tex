@@ -137,7 +137,7 @@
 \chapter*{Remerciements}
 \addcontentsline{toc}{chapter}{Remerciements}
 
-Je tiens \`a remercier mon tuteur entreprise au sein de \textbf{Devoteam} pour son accompagnement tout au long du stage, et en particulier pour l'acc\`es au cluster Kubernetes \texttt{observit-cluster1} qui a rendu possibles les exp\'eriences de collecte de t\'el\'em\'etrie et d'injection de chaos. Sans ce terrain de jeu r\'eel, le travail serait rest\'e cantonn\'e \`a des donn\'ees synth\'etiques.
+Je tiens \`a remercier mon tuteur entreprise au sein de \textbf{Devoteam} pour son accompagnement tout au long du stage, et en particulier pour l'acc\`es au cluster Kubernetes qui a rendu possibles les exp\'eriences de collecte de t\'el\'em\'etrie et d'injection de chaos. Sans ce terrain de jeu r\'eel, le travail serait rest\'e cantonn\'e \`a des donn\'ees synth\'etiques.
 
 Je remercie \'egalement mon tuteur acad\'emique \`a l'\textbf{EPITA} pour ses conseils m\'ethodologiques sur la mise en place du protocole exp\'erimental (s\'eparation train/test, gestion des seeds, matrice de comparabilit\'e). Ces \'echanges ont structur\'e la rigueur du protocole.
 
@@ -554,7 +554,7 @@ ObservIT massive $N{=}50$ & Cluster K8s priv\'e & Devoteam & 50 & 4 sc\'enarios 
 
 \paragraph{RCAEval public.} Trois jeux de donn\'ees du benchmark RCAEval~: \texttt{trainticket} (Java, 5 services), \texttt{sockshop} (Go, 5 services), \texttt{online-boutique} (polyglotte Google, 5 services). Tous trois collect\'es depuis des d\'eploiements Kubernetes avec injection de chaos Chaos Mesh (stress CPU, m\'emoire, network delay, network loss, pod kill).
 
-\paragraph{ObservIT cluster (sock-shop $N{=}14$).} Cluster Kubernetes priv\'e Devoteam \texttt{observit-cluster1} ex\'ecutant l'application sock-shop compl\`ete (14 services). Les sc\'enarios de panne sont inject\'es via cinq manifestes Chaos Mesh con\c{c}us pour couvrir les trois classes de la taxonomie (\cref{tab:sockshop-scenarios}).
+\paragraph{ObservIT cluster (sock-shop $N{=}14$).} Cluster Kubernetes priv\'e Devoteam ex\'ecutant l'application sock-shop compl\`ete (14 services). Les sc\'enarios de panne sont inject\'es via cinq manifestes Chaos Mesh con\c{c}us pour couvrir les trois classes de la taxonomie (\cref{tab:sockshop-scenarios}).
 
 \begin{table}[ht]
 \centering

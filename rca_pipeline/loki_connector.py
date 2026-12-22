@@ -1,7 +1,7 @@
 """
 loki_connector.py -- Loki HTTP client for MM (metrics + logs) on observ-it.
 
-Cluster observit-cluster1:
+Target cluster:
   - Loki: monitoring-logs/loki:3100 (ou NodePort 31100 via loki-gateway-nodeport)
   - port-forward typique:
       kubectl port-forward -n monitoring-logs svc/loki 3100:3100
