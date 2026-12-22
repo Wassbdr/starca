@@ -57,7 +57,7 @@ ALERTMANAGER_URL = os.environ.get(
     "http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093",
 )
 NTFY_BASE_URL = os.environ.get("NTFY_BASE_URL", "https://ntfy.sh")
-NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "wassim-rca-ae47c51eb01cd276")
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "")  # empty: no push is sent
 TARGET_NAMESPACE = os.environ.get("TARGET_NAMESPACE", "sock-shop")
 POLL_INTERVAL_S = int(os.environ.get("POLL_INTERVAL_S", "60"))
 WINDOW_SECONDS = int(os.environ.get("WINDOW_SECONDS", "360"))  # 6 min
@@ -466,6 +466,8 @@ _SEVERITY_PRIO = {
 def _emit_ntfy(
     title: str, body: str, severity: str, click_url: Optional[str] = None, resolved: bool = False
 ) -> bool:
+    if not NTFY_TOPIC:
+        return False
     headers = {
         "Title": title,
         "Tags": ("white_check_mark" if resolved else _SEVERITY_TAGS.get(severity, "bell")),
@@ -784,6 +786,10 @@ async function refreshRecent() {
 async function refreshConfig() {
   try {
     const d = await fetchJSON("/config");
+    if (!d.ntfy_topic) {
+      document.getElementById("hdrTopic").textContent = "ntfy: off";
+      return;
+    }
     const url = d.ntfy_base_url.replace(/\\/$/, "") + "/" + d.ntfy_topic;
     document.getElementById("hdrTopic").textContent = "ntfy: " + d.ntfy_topic;
     const a = document.getElementById("ntfyLink");

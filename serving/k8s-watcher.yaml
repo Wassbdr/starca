@@ -43,7 +43,8 @@ spec:
             - name: NTFY_DIRECT
               value: "true"
             - name: NTFY_TOPIC
-              value: wassim-rca-ae47c51eb01cd276
+              # Choose a long, unguessable topic. Empty disables the push.
+              value: ""
             - name: NTFY_BASE_URL
               value: https://ntfy.sh
             - name: TARGET_NAMESPACE
