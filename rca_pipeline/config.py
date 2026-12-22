@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 WARMUP_GUARD_MESSAGE = (
     "sta_contrastive_warmup > 0 is unsafe on real datasets (collapses Avg@1, "
-    "see README §5.4). Set allow_real_warmup: true to acknowledge the risk."
+    "see CONTRIBUTING.md). Set allow_real_warmup: true to acknowledge the risk."
 )
 
 

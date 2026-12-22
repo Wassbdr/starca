@@ -6,7 +6,6 @@
 - [Public data and benchmark setup](rcaeval_data.md)
 - [Frozen paper results](paper_results.md)
 
-Point d'entrée pour la reprise : [`../HANDOVER.md`](../HANDOVER.md).
 Vue d'ensemble scientifique et tables de résultats : [`../README.md`](../README.md).
 
 ## Carte du dépôt
@@ -22,7 +21,7 @@ Vue d'ensemble scientifique et tables de résultats : [`../README.md`](../README
 | `scripts/` | Bootstrap cluster K8s + campagnes ObservIT (`.sh`) |
 | `k8s/` | Manifests applicatifs et manifests de chaos |
 | `results_transmission/` | Artefacts canoniques de soutenance, vérifiés SHA-256 |
-| `rcaeval/` | Données RCAEval - **non versionné** (~39 Go), voir `HANDOVER.md` |
+| `rcaeval/` | Données RCAEval - **non versionné** (~39 Go), voir [`rcaeval_data.md`](rcaeval_data.md) |
 
 ### Fichiers clés de `rca_pipeline/`
 
@@ -53,11 +52,11 @@ Vue d'ensemble scientifique et tables de résultats : [`../README.md`](../README
 | [`PER_SCENARIO_BREAKDOWN.md`](PER_SCENARIO_BREAKDOWN.md) | Décomposition des résultats par scénario de chaos. |
 | [`SYNTHESE_FINALE.md`](SYNTHESE_FINALE.md) | Synthèse de fin de stage. |
 
-### Publications
+### Rédactions longues (non publiées)
 
 | Chemin | Contenu |
 |---|---|
-| [`arxiv/`](arxiv/) | Préprint LaTeX. `make paper` depuis la racine, ou `make -C docs/arxiv pdf`. |
+| [`arxiv/`](arxiv/) | Version article en LaTeX. `make paper` depuis la racine, ou `make -C docs/arxiv pdf`. |
 | [`rapport/`](rapport/) | Rapport de stage LaTeX. `make report` depuis la racine. |
 
 Les figures des deux documents sont régénérées par `make figures`
@@ -75,7 +74,7 @@ un clone frais contient les `.tex` et les figures, pas les PDF.
 
 | Chemin | Statut |
 |---|---|
-| `results_transmission/paper_benchmark_*.json` | **Canonique.** Ce sont ces chiffres qui figurent dans le README et le papier. |
+| `results_transmission/paper_benchmark_*.json` | **Canonique.** Chiffres historiques, repris dans [`paper_results.md`](paper_results.md) et dans `PAPER.md`. |
 | `results_transmission/canonical_results_manifest.json` + `.sha256` | Instantané figé de soutenance. Ne jamais modifier. |
 | `results_transmission/*_10seed.json` + `paper_benchmark_10seed.sha256` | Contrôle de robustesse à 10 graines. |
 | `results_transmission/baselines_rcaeval_ourprotocol.json` | Re-run isopérimétrique de BARO. |
