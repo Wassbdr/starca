@@ -1,28 +1,45 @@
 # starca: STA Root-Cause Analysis & Kubernetes MLOps
 
-Root-cause analysis for microservice incidents, shipped with its full MLOps lifecycle: Select-Then-Analyze (STA) GNN inference, FastAPI + Prometheus serving, MLflow `@champion`/`@challenger` promotion gate, drift detection, Helm deployment and SHA-256 results provenance.
+When one microservice fails, the services around it start failing too, and alerts fire everywhere. starca reads the metrics recorded around the incident and ranks the services by how likely each one is to be the origin.
+
+It uses a graph neural network in two steps (Select-Then-Analyze, STA): it first picks k suspect services, then analyzes only their subgraph, for a cost of O(N+k²) instead of O(N²). It comes with its MLOps pipeline: FastAPI and Prometheus serving, an MLflow `@champion`/`@challenger` registry with manual promotion, drift detection and a Helm chart.
+
+On 375 public rankings per system (RCAEval `RE1`, 125 incidents, 3 seeds, grouped cross-validation), the right service comes first with an `AC@1` of 0.819 to 0.939, against 0.592 to 0.856 for the best reference method on each system ([table](#measured-results-and-limits), [source](benchmarks/results.md)). The ranker measured here is STA plus a statistical change score.
 
 ![STA and BARO rank a public RCAEval incident](showcase/demo.gif)
 
 ## Quickstart
 
-Rank an incident directly from the packaged checkpoint (`rca_pipeline/re1.pt`), or launch the local serving + Prometheus stack:
+You need Python 3.9 to 3.12 (the pinned `torch==2.2.2` has no wheel for later versions), on Linux. No GPU, API key or private data. The install downloads PyTorch for CPU and takes a few minutes.
 
 ```sh
-python3 -m venv .venv
+git clone https://github.com/Wassbdr/starca && cd starca
+python3 -m venv .venv          # or python3.12 -m venv .venv
 make install PYTHON=.venv/bin/python INSTALL_TARGET=".[serve]"
 .venv/bin/rca rank examples/incident.csv --inject-time 1700000002
+```
 
-# Local MLOps stack: FastAPI (:8080) + Prometheus (:9090) + optional MLflow (:5000)
-docker compose up -d
+Expected output:
+
+```
+Rank  Service  Score
+   1  checkout  10.4631
+   2  catalogue  -8.5836
+```
+
+This small example only shows the input format. To serve the same model over HTTP:
+
+```sh
+.venv/bin/uvicorn serving.serve:app --port 8080
+# in another terminal
 curl -s http://127.0.0.1:8080/predict -H "Content-Type: application/json" -d @examples/incident_request.json
 ```
 
-Pass `docker compose --profile mlflow up -d` to include the local MLflow registry for [`rca_pipeline/promote.py`](rca_pipeline/promote.py).
+With Docker, `docker compose up -d` starts the API (:8080) and Prometheus (:9090). Add `--profile mlflow` for a local MLflow registry (:5000) used by [`rca_pipeline/promote.py`](rca_pipeline/promote.py). To rank your own metrics, follow the [tutorial](docs/tutorial.md).
 
-## Production MLOps architecture
+## MLOps architecture
 
-Built and validated in shadow mode on a 9-node RKE2 Kubernetes cluster during an AIOps research internship at Devoteam (where the pipeline is used internally alongside the pre-outage early-warning companion [`ewat`](https://github.com/Wassbdr/ewat)):
+Built during an AIOps research internship at Devoteam (Devoteam Research, Cloud Autonome axis), where it is used internally with the early-warning companion [`ewat`](https://github.com/Wassbdr/ewat). "Production" here means a shadow deployment on an internal 9-node RKE2 Kubernetes cluster. There are no external users.
 
 ```mermaid
 flowchart LR
@@ -36,10 +53,10 @@ flowchart LR
 
 - **Inference API & observability ([`serving/serve.py`](serving/serve.py)):** FastAPI service exposing `POST /predict`, Kubernetes `/health` and `/ready` probes, structured `x-request-id` JSON logs, and Prometheus metrics (`rca_predictions_total`, `rca_predict_latency_seconds`, `rca_model_info`), paired with [`deploy/grafana/rca-model-slo.json`](deploy/grafana/rca-model-slo.json) and [`deploy/prometheus/prometheus.yml`](deploy/prometheus/prometheus.yml).
 - **Registry & human promotion gate ([`rca_pipeline/promote.py`](rca_pipeline/promote.py), [`deploy/mlflow/mlflow.yaml`](deploy/mlflow/mlflow.yaml)):** compares `@challenger` against `@champion` on `mrr_mean` (`--min-delta`) and holds promotion until `--apply` is confirmed explicitly.
-- **Deployment & rollout suppression ([`rca_pipeline/drift_detector.py`](rca_pipeline/drift_detector.py), [`deploy/helm/`](deploy/helm)):** Helm chart for cluster rollouts, Chaos Mesh fault-injection manifests ([`k8s/chaos/`](k8s/chaos)), and ADWIN / Evidently drift monitoring to suppress false root-cause alerts during benign Kubernetes deployments ([`docs/OPERATIONS.md`](docs/OPERATIONS.md)).
-- **Cryptographic provenance (`make verify-manifest`):** CI verifies every tracked benchmark and demo artifact against [`results_transmission/canonical_results_manifest.json`](results_transmission/canonical_results_manifest.json) via stdlib SHA-256 checks.
+- **Deployment & rollout suppression ([`rca_pipeline/drift_detector.py`](rca_pipeline/drift_detector.py), [`deploy/helm/`](deploy/helm)):** Helm chart for cluster rollouts and Chaos Mesh fault-injection manifests ([`k8s/chaos/`](k8s/chaos)). An Evidently drift job raises an alert and never retrains on its own ([`docs/OPERATIONS.md`](docs/OPERATIONS.md)). An ADWIN filter, used in the research benchmarks, drops the windows that follow a distribution shift.
+- **Result provenance (`make verify-manifest`):** CI checks the SHA-256 of the result and demo files listed in [`results_transmission/canonical_results_manifest.json`](results_transmission/canonical_results_manifest.json).
 
-## Measured RCAEval results & candid boundaries
+## Measured results and limits
 
 Evaluated on public [RCAEval](docs/rcaeval_data.md) microservice incidents (metrics only, seeds `7, 42, 123`, single CPU thread per ranker; full tables, timings and paired 10,000-draw bootstrap intervals in [`benchmarks/results.md`](benchmarks/results.md)):
 
@@ -51,7 +68,7 @@ Evaluated on public [RCAEval](docs/rcaeval_data.md) microservice incidents (metr
 | `RE1` Sock Shop | **0.939 ± 0.015** | **0.983 ± 0.005** | 0.856 (Nsigma) | 0.958 (Nsigma) | **+0.083** [+0.024, +0.144], p=0.006 |
 | `RE1` Train Ticket | **0.819 ± 0.025** | **0.925 ± 0.017** | 0.592 (BARO) | 0.814 (BARO) | **+0.227** [+0.157, +0.299], p=0.0001 |
 
-STA ranks incidents in **15 to 55 ms** on CPU (3.78 ms per 1,000 services vs 4.33 ms for a full-graph GCN in `make scaling`, compared with 5 to 18 s for causal baselines CIRCA/RCD).
+Speed on one CPU thread: the median STA ranking takes 15 to 94 ms per incident. The CIRCA and RCD baselines take 3 to 24 s on Online Boutique and Sock Shop, and much longer on Train Ticket, up to the 1800 s budget ([source](benchmarks/results.md)). Against a full-graph GCN, STA is not faster on small graphs: 1.52 ms against 0.85 ms at 14 services, 3.11 ms against 5.33 ms at 500. STA adds 3.78 ms per 1,000 services, the GCN 4.33 ms ([`results/scaling_benchmark.json`](results/scaling_benchmark.json), `make scaling`).
 
 ### 2. Zero-shot transfer to unseen fault families (`RE2` resource/network, `RE3` code bugs)
 
@@ -60,7 +77,24 @@ Models fitted strictly on `RE1` are evaluated without re-tuning on `RE2` and `RE
 - **Where transfer holds:** STA significantly outperforms references on **`RE2` Online Boutique** (`0.896` vs `0.800` Nsigma, **+0.096**, `p=0.007`) and matches Nsigma/BARO within statistical noise on `RE2` Sock Shop (`0.874` vs `0.844`), `RE2` Train Ticket (`0.789` vs `0.789`), `RE3` Online Boutique (`0.944` vs `0.900`) and `RE3` Sock Shop (`0.789` vs `0.767`).
 - **Known failure mode (`RE3` Train Ticket code faults):** on unseen Java code-level bugs in Train Ticket, zero-shot STA drops to `0.278 ± 0.275` `AC@1` while distribution-free statistical detectors (`BARO`, `Nsigma`) reach `0.867`. Keep statistical rankers alongside STA when code-level faults dominate ([`docs/model_card.md`](docs/model_card.md), [`docs/reference_audit.md`](docs/reference_audit.md)).
 
-## Reproduce & documentation
+### 3. Private cluster (historical measurement)
+
+Sock Shop (14 microservices) on the internal cluster, with faults injected by Chaos Mesh in 5 scenarios. 1520 metric windows, 80/20 split, 5 seeds ([`paper_benchmark_observit.json`](results_transmission/paper_benchmark_observit.json)). The raw telemetry is private, so this cannot be rerun from the repository.
+
+| Model | `Avg@1` (mean ± std over seeds) | `Avg@5` |
+|---|---:|---:|
+| STA | 0.796 ± 0.043 | 0.942 ± 0.062 |
+| GATv2 | 0.762 ± 0.034 | 0.988 ± 0.006 |
+
+Read it as a tie between the two models at this size. Also:
+
+- Windows overlap (one step apart) and are split at random, so train and test windows come from the same fault runs. The score is optimistic and says nothing about new incidents.
+- These figures use the ADWIN filter. Without it STA reaches 0.776.
+- On the cascade scenario (network delay between `orders` and `orders-db`), STA collapses to 0.043 against 0.459 for GATv2.
+
+On synthetic graphs of 100 services, STA leads GATv2 by 2.3 points of `Avg@1` over 10 seeds, 0.528 against 0.505 ([`paper_benchmark_sim_10seed.json`](results_transmission/paper_benchmark_sim_10seed.json)).
+
+## Reproduce and documentation
 
 ```sh
 make test PYTHON=.venv/bin/python              # unit tests (rca_pipeline + FastAPI serving)
