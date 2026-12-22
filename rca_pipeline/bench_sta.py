@@ -62,7 +62,7 @@ def _tails(values: np.ndarray) -> np.ndarray:
     return np.where(np.abs(bounds[:, 0]) > np.abs(bounds[:, 1]), bounds[:, 0], bounds[:, 1])
 
 
-def prepare(case: Case, frame: pd.DataFrame, cut: int, variant: str) -> Incident:
+def prepare(case: Case, frame: pd.DataFrame, cut: float, variant: str) -> Incident:
     start = time.perf_counter()
     names = candidates(frame)
     by_name = {name: i for i, name in enumerate(names)}

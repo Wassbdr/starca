@@ -89,7 +89,7 @@ exclude = ["rca_pipeline.tests", "rca_pipeline.tests.*"]
 rca_pipeline = ["re1.pt", "py.typed"]
 
 [tool.mypy]
-files = ["rca_pipeline/cli.py", "rca_pipeline/ranking.py", "rca_pipeline/train_re1.py", "rca_pipeline/data.py"]
+files = ["rca_pipeline/cli.py", "rca_pipeline/ranking.py", "rca_pipeline/timeline.py", "rca_pipeline/train_re1.py", "rca_pipeline/data.py"]
 follow_imports = "silent"
 ignore_missing_imports = true
 check_untyped_defs = true

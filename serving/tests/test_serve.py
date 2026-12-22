@@ -155,8 +155,22 @@ def test_predict_metrics_returns_every_reason(serve_module, monkeypatch):
         body = client.post("/predict", json={"metrics": metrics, "inject_time": 2}).json()
     cart = next(c for c in body["candidates"] if c["service"] == "cart")
     assert cart["reasons"] == [
-        {"metric": "cpu", "before": 2.0, "after": 9.5, "deviation": 8.0, "direction": "up", "peak": 10.0},
-        {"metric": "mem", "before": 6.0, "after": 2.5, "deviation": -4.0, "direction": "down", "peak": 2.0},
+        {
+            "metric": "cpu",
+            "before": 2.0,
+            "after": 9.5,
+            "deviation": 8.0,
+            "direction": "up",
+            "peak": 10.0,
+        },
+        {
+            "metric": "mem",
+            "before": 6.0,
+            "after": 2.5,
+            "deviation": -4.0,
+            "direction": "down",
+            "peak": 2.0,
+        },
     ]
 
 

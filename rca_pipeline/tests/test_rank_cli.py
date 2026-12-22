@@ -46,11 +46,17 @@ def test_cli_json_and_actionable_error(metrics, capsys, monkeypatch):
     candidates = json.loads(capsys.readouterr().out)
     assert len(candidates) == 1
     assert candidates[0]["service"] == rank(case, top_k=1)[0].service
-    monkeypatch.setattr(sys, "argv", ["rca", "rank", str(csv)])
+    # Without a start the CLI estimates it and says so; too few rows still ask for it.
+    monkeypatch.setattr(sys, "argv", ["rca", "rank", str(csv), "--json"])
+    main()
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)
+    assert "Incident start estimated at 10; pass --start to set it" in captured.err
+    pd.read_csv(csv).head(3).to_csv(csv, index=False)
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
-    assert "Set inject_time" in capsys.readouterr().err
+    assert "Set inject_time (--start)" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("command,option", [("data", "--suites"), ("bench", "--split")])

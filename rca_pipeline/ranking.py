@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import warnings
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -32,6 +33,7 @@ from rca_pipeline.bench_data import (
 from rca_pipeline.bench_sta import METRICS, FittedSTA, Incident, incident_logits, prepare
 from rca_pipeline.common import state_fingerprint
 from rca_pipeline.model_sta import SelectThenAnalyze
+from rca_pipeline.timeline import resolve_start, with_epoch_times
 
 DEFAULT_BUNDLE = Path(__file__).with_name("re1.pt")
 STAT_WEIGHT = 0.5
@@ -65,7 +67,7 @@ def _standardize(scores: np.ndarray) -> np.ndarray:
     return (scores - scores.mean()) / max(scores.std(), 1e-6)
 
 
-def _deviations(window: pd.DataFrame, cut: int) -> dict[str, Reason]:
+def _deviations(window: pd.DataFrame, cut: float) -> dict[str, Reason]:
     """Describe, per column, each metric that moved after the cut.
 
     A metric that varies on both sides of the cut gets a deviation. One that was flat
@@ -128,7 +130,7 @@ def _reasons(deviations: dict[str, Reason], service: str) -> tuple[Reason, ...]:
 
 
 def _reference_scores(
-    window: pd.DataFrame, cut: int, scaler: type[StandardScaler] | type[RobustScaler]
+    window: pd.DataFrame, cut: float, scaler: type[StandardScaler] | type[RobustScaler]
 ) -> dict[str, float]:
     """Order services as fse-baro does, with each one's largest column score."""
     mask = window.time.to_numpy() < cut
@@ -184,7 +186,7 @@ class Ranker:
         return np.mean([_standardize(values) for values in logits], axis=0)
 
     def rank(
-        self, frame: pd.DataFrame, *, inject_time: int, top_k: int = 3, method: str = "sta"
+        self, frame: pd.DataFrame, *, inject_time: float, top_k: int = 3, method: str = "sta"
     ) -> list[Candidate]:
         if method not in METHODS:
             raise ValueError(f"Set method to one of: {', '.join(METHODS)}.")
@@ -224,7 +226,7 @@ class Ranker:
         ]
 
     def _sta_scores(
-        self, window: pd.DataFrame, cut: int, deviations: dict[str, Reason]
+        self, window: pd.DataFrame, cut: float, deviations: dict[str, Reason]
     ) -> dict[str, float]:
         """Scores of every service, best first."""
         sample = prepare(Case(Path("."), "", "", "", ""), window, cut, "relative")
@@ -240,9 +242,12 @@ def _default_ranker() -> Ranker:
 
 
 def load_incident(
-    source: str | Path | pd.DataFrame, inject_time: int | None = None
-) -> tuple[pd.DataFrame, int]:
-    """Read the metrics of a case directory, file, or DataFrame, and its start time."""
+    source: str | Path | pd.DataFrame, inject_time: float | str | datetime | None = None
+) -> tuple[pd.DataFrame, float]:
+    """Read the metrics of a case directory, file, or DataFrame, and its start time.
+
+    Without a start, given or in an adjacent inject_time.txt, it is estimated.
+    """
     if isinstance(source, pd.DataFrame):
         frame = source
     else:
@@ -261,31 +266,30 @@ def load_incident(
         if inject_time is None:
             sidecar = path.with_name("inject_time.txt")
             if sidecar.is_file():
-                try:
-                    inject_time = int(sidecar.read_text().split()[0])
-                except (IndexError, ValueError) as exc:
+                words = sidecar.read_text().split()
+                if not words:
                     raise ValueError(
-                        f"Write an integer timestamp to {sidecar} or set inject_time."
-                    ) from exc
+                        f"Write a Unix time or ISO 8601 date to {sidecar} or set inject_time."
+                    )
+                inject_time = words[0]
         frame = read_metrics(path)
-    if inject_time is None:
-        raise ValueError(
-            "Set inject_time to the incident start time, in the same units as the time column."
-        )
-    return frame, inject_time
+    frame = with_epoch_times(frame)
+    return frame, resolve_start(frame, inject_time)
 
 
 def rank(
     source: str | Path | pd.DataFrame,
     *,
-    inject_time: int | None = None,
+    inject_time: float | str | datetime | None = None,
     top_k: int = 3,
     method: str = "sta",
 ) -> list[Candidate]:
     """Rank services from a case directory, metrics file, or DataFrame.
 
-    Use the same numeric time units for the readings and the injection time.
-    Case directories and files with an adjacent inject_time.txt can omit it.
+    inject_time is a number in the units of the time column, or an ISO 8601 date
+    (UTC without an offset) when that column is in Unix seconds, milliseconds or
+    ISO dates. Case directories and files with an adjacent inject_time.txt can omit
+    it; otherwise it is estimated with estimate_start, with a RankingWarning.
     method is "sta" (the packaged ensemble), "nsigma" or "baro".
     Scores order candidates within this incident; they are not probabilities.
     """

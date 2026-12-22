@@ -4,6 +4,7 @@ import argparse
 import json
 import logging
 import sys
+import warnings
 from dataclasses import asdict
 from typing import TYPE_CHECKING
 
@@ -30,7 +31,7 @@ def _why(candidate: "Candidate") -> str:
     return "; ".join(map(_describe, shown))
 
 
-def _agreement(first: str, frame: "pd.DataFrame", cut: int) -> str:
+def _agreement(first: str, frame: "pd.DataFrame", cut: float) -> str:
     """Say whether nsigma puts the same service first as sta."""
     from rca_pipeline.ranking import rank
 
@@ -41,6 +42,20 @@ def _agreement(first: str, frame: "pd.DataFrame", cut: int) -> str:
     return "nsigma agrees" if other == first else f"nsigma puts {other} first: check both"
 
 
+def _load(source: str, start: str | None) -> "tuple[pd.DataFrame, float]":
+    """Load the incident and print its warnings on standard error, which keeps JSON clean."""
+    from rca_pipeline.ranking import load_incident
+    from rca_pipeline.timeline import RankingWarning
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RankingWarning)
+        loaded = load_incident(source, start)
+    for item in caught:
+        if issubclass(item.category, RankingWarning):
+            print(f"rca rank: {item.message}", file=sys.stderr)
+    return loaded
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="rca", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -48,7 +63,14 @@ def main() -> None:
         "rank", help="Rank services from an RCAEval case or metrics export."
     )
     rank_parser.add_argument("source", metavar="CASE_OR_METRICS")
-    rank_parser.add_argument("--inject-time", type=int)
+    rank_parser.add_argument(
+        "--inject-time",
+        "--start",
+        dest="inject_time",
+        metavar="TIME",
+        help="Incident start: a Unix time in the units of the time column, or an ISO 8601 "
+        "date (UTC if it has no offset). Estimated from the metrics if omitted.",
+    )
     rank_parser.add_argument("--top-k", type=int, default=3)
     rank_parser.add_argument(
         "--method",
@@ -74,10 +96,10 @@ def main() -> None:
         return
     args = parser.parse_args()
     logging.getLogger("rca_pipeline.model_sta").setLevel(logging.WARNING)
-    from rca_pipeline.ranking import load_incident, rank
+    from rca_pipeline.ranking import rank
 
     try:
-        frame, cut = load_incident(args.source, args.inject_time)
+        frame, cut = _load(args.source, args.inject_time)
         candidates = rank(frame, inject_time=cut, top_k=args.top_k, method=args.method)
     except (OSError, TypeError, ValueError, ImportError) as exc:
         rank_parser.exit(2, f"rca rank: {exc}\n")

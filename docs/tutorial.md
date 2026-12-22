@@ -8,6 +8,10 @@ rca rank examples/incident.csv --inject-time 1700000002 --json
 rca rank examples/incident.csv --inject-time 1700000002 --method nsigma
 ```
 
+`--start` is another name for `--inject-time`. It takes a Unix time in the units of the `time` column, or an ISO 8601 date such as `2023-11-14T22:13:22Z` (read as UTC if it has no offset) when that column holds Unix seconds, Unix milliseconds or ISO 8601 dates.
+
+Without a start, and without an `inject_time.txt`, `rca rank` estimates it from the metrics, prints `Incident start estimated at ...; pass --start to set it` on standard error, and ranks. The estimate is the time at which the five sharpest series change mean or variance most; it can be far off, so pass the start when you know it. A start more than 60 seconds and 4 samples away from the estimate is kept, with a warning. In Python, `rank()` does the same through `RankingWarning`, and `estimate_start(frame)` returns the estimate.
+
 `--method` chooses the ranking: `sta` (default) is the packaged model, `nsigma` and `baro` follow the `nsigma` and `robust_scorer` rules of [fse-baro](https://github.com/phamquiluan/baro) 0.2.2 on the same window. In Python, pass `method=`. Their scores are not on the same scale as `sta` scores. They skip metrics that are constant before or after the start, so a service can be missing from their ranking.
 
 With `sta`, a last line says whether nsigma puts the same service first: `nsigma agrees`, or `nsigma puts X first: check both`. With `--json` this line goes to standard error and the output stays a list.

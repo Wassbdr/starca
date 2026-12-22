@@ -44,7 +44,7 @@ def cases_in(root: Path) -> list[Case]:
     return cases
 
 
-def observation_window(frame: pd.DataFrame, cut: int, rows: int) -> pd.DataFrame:
+def observation_window(frame: pd.DataFrame, cut: float, rows: int) -> pd.DataFrame:
     if rows <= 0:
         raise ValueError("Observation window must be positive.")
     frame = frame.loc[:, ~frame.columns.str.endswith("_latency-50")]
