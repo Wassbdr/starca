@@ -61,7 +61,7 @@ def test_bad_yaml_type_fails_loudly(tmp_path):
 
 
 def test_real_warmup_guardrail_blocks_yaml():
-    with pytest.raises(ValueError, match="README"):
+    with pytest.raises(ValueError, match="CONTRIBUTING.md"):
         BenchmarkRealConfig(sta_contrastive_warmup=10)
 
 
