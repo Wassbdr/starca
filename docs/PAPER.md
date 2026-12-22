@@ -115,7 +115,7 @@ Given a model producing a ranked list of candidate root causes, I evaluate with:
 
 All three datasets are collected from Kubernetes deployments with Chaos Mesh fault injection, covering CPU stress, memory stress, network delay, network loss, and pod kill scenarios.
 
-**ObservIT cluster.** I operate a private Kubernetes cluster running the full sock-shop application with 14 services. Fault scenarios are injected using five Chaos Mesh manifests designed to cover the three fault taxonomy classes:
+**ObservIT cluster.** I use a private Kubernetes cluster running the full sock-shop application with 14 services. Fault scenarios are injected using five Chaos Mesh manifests designed to cover the three fault taxonomy classes:
 
 | Scenario | Root Cause | Type | Mechanism |
 |---|---|---|---|
