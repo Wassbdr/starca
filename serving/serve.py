@@ -10,6 +10,10 @@ Loads the packaged RE1 model at startup and exposes a small REST API:
     GET  /metrics     Prometheus metrics (via prometheus-fastapi-instrumentator)
 
 Set MODEL_BUNDLE to a legacy bundle directory to use the tensor request format.
+
+The container image and compose log one JSON object per line; request lines carry
+`request_id`, taken from the `x-request-id` header or generated and returned in it.
+Set LOG_FORMAT=text for plain lines, which is the default outside containers.
 """
 
 from __future__ import annotations
@@ -40,7 +44,10 @@ DEFAULT_TOP_K = int(os.environ.get("DEFAULT_TOP_K", "3"))
 
 app = FastAPI(
     title="STA RCA Inference",
-    description="Root cause analysis serving for microservice failures.",
+    description=(
+        "Root cause analysis serving for microservice failures. The container logs JSON lines "
+        "(LOG_FORMAT=text for plain ones) with the request_id of the x-request-id header."
+    ),
     version="0.4.0",
 )
 

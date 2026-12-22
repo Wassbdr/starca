@@ -4,6 +4,9 @@ services:
       context: .
       dockerfile: serving/Dockerfile
     image: starca:local
+    environment:
+      # One JSON object per line with the request's x-request-id; "text" for plain lines.
+      LOG_FORMAT: ${LOG_FORMAT:-json}
     ports:
       - "8080:8080"
     healthcheck:
