@@ -6,6 +6,15 @@ All notable changes to this project will be documented here. Format follows
 
 ## [Unreleased]
 
+### Changed
+- GitHub Actions moved to their Node 24 majors (checkout 7, setup-python 7, upload-artifact 7, login-action 4, metadata-action 6).
+- The watcher sends no ntfy push until `NTFY_TOPIC` is set.
+- README: problem statement, Python range, private cluster results with their limits, latency figures corrected from `benchmarks/results.md`.
+
+### Removed
+- `deploy.yml`: no runner could ever pick it up.
+- `HANDOVER.md` (end-of-internship notes) and an internal watch note.
+
 ## [0.4.0]
 
 ### Changed
