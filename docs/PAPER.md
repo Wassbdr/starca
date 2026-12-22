@@ -708,7 +708,7 @@ The Alertmanager instance is the one already deployed by the cluster's `kube-pro
 
 The evidence is consistent: STA's O(N + k²) advantage is measurable from N=50 and substantial at N=100 (+6.3 pp Avg@1 over GATv2). Below N=20, the selection bottleneck provides no benefit-k approaches N, the subgraph extraction is effectively a no-op, and the additional Gumbel noise of the STESelector introduces variance.
 
-For practical deployment: systems with fewer than 20 instrumented services should prefer GATv2 for its simplicity and lower hyperparameter sensitivity. Systems with 50+ services should strongly prefer STA for accuracy. Its O(N + k²) cost is theoretical: measured per-query latency grows with N and is close to a full-graph GCN at N=1000 and N=2000 (`results/scaling_benchmark.json`).
+For practical deployment: systems with fewer than 20 instrumented services should prefer GATv2 for its simplicity and lower hyperparameter sensitivity. Systems with 50+ services can prefer STA for a modest accuracy gain. Its O(N + k²) cost is theoretical: measured per-query latency grows with N and is close to a full-graph GCN at N=1000 and N=2000 (`results/scaling_benchmark.json`).
 
 ### 8.2 Contribution of graph structure by size
 

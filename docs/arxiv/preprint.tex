@@ -531,8 +531,8 @@ inference under $3.5$~ms.}
 \includegraphics[width=\linewidth]{figures/scaling.pdf}
 \caption{Scaling on synthetic BA graphs (5 seeds, $\pm\sigma$).
 (a)~\STA{} is the only model whose \Avg{1} lead grows with $N$;
-(b)~\STA{}'s per-query latency stays flat (bounded by $O(k^2)$) while
-attention/full-graph models trend upward with $N$.}
+(b)~per-query latency grows with $N$ for all models; the $O(N+k^2)$ cost
+of \STA{} is theoretical.}
 \label{fig:scaling}
 \end{figure}
 
