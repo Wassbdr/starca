@@ -3,6 +3,10 @@
 The score of a service is the mean over the packaged models of their standardized STA
 scores, plus STAT_WEIGHT times a standardized statistical score: log1p of the largest
 |z| its metrics reach after the incident start.
+
+The nsigma and baro methods follow `nsigma` and `robust_scorer` of fse-baro 0.2.2
+(https://github.com/phamquiluan/baro, MIT License, Copyright (c) 2024 Luan Pham): per
+metric, the largest signed score after the start, scaled on the period before it.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from threading import Lock
 import numpy as np
 import pandas as pd
 import torch
+from sklearn.preprocessing import RobustScaler, StandardScaler
 
 from rca_pipeline.bench_data import (
     Case,
@@ -31,6 +36,7 @@ from rca_pipeline.model_sta import SelectThenAnalyze
 DEFAULT_BUNDLE = Path(__file__).with_name("re1.pt")
 STAT_WEIGHT = 0.5
 MAX_REASONS = 3
+METHODS = ("sta", "nsigma", "baro")
 
 
 @dataclass(frozen=True)
@@ -94,6 +100,30 @@ def _reasons(deviations: dict[str, Reason], service: str) -> tuple[Reason, ...]:
     return tuple(sorted(mine, key=lambda r: abs(r.deviation), reverse=True)[:MAX_REASONS])
 
 
+def _reference_scores(
+    window: pd.DataFrame, cut: int, scaler: type[StandardScaler] | type[RobustScaler]
+) -> dict[str, float]:
+    """Order services as fse-baro does, with each one's largest column score."""
+    mask = window.time.to_numpy() < cut
+    halves = []
+    for half in (window[mask], window[~mask]):
+        half = half.drop(columns="time")
+        half = half.loc[:, (half != half.iloc[0]).any()]
+        # fse-baro reads memory in MB, which matters when a scaler falls back to 1.
+        halves.append(
+            half.apply(lambda column: column / 1e6 if column.name.endswith("_mem") else column)
+        )
+    before, after = halves
+    columns = {}
+    for name in before.columns.intersection(after.columns, sort=False):
+        fitted = scaler().fit(before[name].to_numpy().reshape(-1, 1))
+        columns[name] = float(fitted.transform(after[name].to_numpy().reshape(-1, 1)).max())
+    services: dict[str, float] = {}
+    for name in sorted(columns, key=columns.__getitem__, reverse=True):
+        services.setdefault(service_name(name), columns[name])
+    return services
+
+
 class Ranker:
     def __init__(self, bundle: Path = DEFAULT_BUNDLE) -> None:
         with warnings.catch_warnings():
@@ -126,7 +156,11 @@ class Ranker:
             logits = [incident_logits(fitted, sample)[0].numpy() for fitted in self._models]
         return np.mean([_standardize(values) for values in logits], axis=0)
 
-    def rank(self, frame: pd.DataFrame, *, inject_time: int, top_k: int = 3) -> list[Candidate]:
+    def rank(
+        self, frame: pd.DataFrame, *, inject_time: int, top_k: int = 3, method: str = "sta"
+    ) -> list[Candidate]:
+        if method not in METHODS:
+            raise ValueError(f"Set method to one of: {', '.join(METHODS)}.")
         if top_k < 1:
             raise ValueError("Set top_k to a positive integer.")
         if "time" not in frame or not frame.columns.is_unique:
@@ -146,17 +180,31 @@ class Ranker:
             raise ValueError(
                 "Add at least one metric column named service_metric, such as checkout_cpu."
             )
-        sample = prepare(Case(Path("."), "", "", "", ""), window, inject_time, "relative")
         deviations = _deviations(window, inject_time)
+        if method == "sta":
+            scores = self._sta_scores(window, inject_time, deviations)
+        else:
+            scaler = StandardScaler if method == "nsigma" else RobustScaler
+            scores = _reference_scores(window, inject_time, scaler)
+            if not scores:
+                raise ValueError(
+                    "No metric varies both before and after the start; "
+                    "use method sta or export a longer period."
+                )
+        return [
+            Candidate(service, score, place, _reasons(deviations, service))
+            for place, (service, score) in enumerate(list(scores.items())[:top_k], 1)
+        ]
+
+    def _sta_scores(
+        self, window: pd.DataFrame, cut: int, deviations: dict[str, Reason]
+    ) -> dict[str, float]:
+        """Scores of every service, best first."""
+        sample = prepare(Case(Path("."), "", "", "", ""), window, cut, "relative")
         statistical = _standardize(_statistical_scores(deviations, sample.names))
         scores = self._model_scores(sample) + STAT_WEIGHT * statistical
-        order = np.argsort(-scores, kind="stable")[:top_k]
-        return [
-            Candidate(
-                sample.names[i], float(scores[i]), place, _reasons(deviations, sample.names[i])
-            )
-            for place, i in enumerate(order, 1)
-        ]
+        order = np.argsort(-scores, kind="stable")
+        return {sample.names[i]: float(scores[i]) for i in order}
 
 
 @lru_cache(maxsize=1)
@@ -164,18 +212,10 @@ def _default_ranker() -> Ranker:
     return Ranker()
 
 
-def rank(
-    source: str | Path | pd.DataFrame,
-    *,
-    inject_time: int | None = None,
-    top_k: int = 3,
-) -> list[Candidate]:
-    """Rank services from a case directory, metrics file, or DataFrame.
-
-    Use the same numeric time units for the readings and the injection time.
-    Case directories and files with an adjacent inject_time.txt can omit it.
-    Scores order candidates within this incident; they are not probabilities.
-    """
+def load_incident(
+    source: str | Path | pd.DataFrame, inject_time: int | None = None
+) -> tuple[pd.DataFrame, int]:
+    """Read the metrics of a case directory, file, or DataFrame, and its start time."""
     if isinstance(source, pd.DataFrame):
         frame = source
     else:
@@ -205,4 +245,22 @@ def rank(
         raise ValueError(
             "Set inject_time to the incident start time, in the same units as the time column."
         )
-    return _default_ranker().rank(frame, inject_time=inject_time, top_k=top_k)
+    return frame, inject_time
+
+
+def rank(
+    source: str | Path | pd.DataFrame,
+    *,
+    inject_time: int | None = None,
+    top_k: int = 3,
+    method: str = "sta",
+) -> list[Candidate]:
+    """Rank services from a case directory, metrics file, or DataFrame.
+
+    Use the same numeric time units for the readings and the injection time.
+    Case directories and files with an adjacent inject_time.txt can omit it.
+    method is "sta" (the packaged ensemble), "nsigma" or "baro".
+    Scores order candidates within this incident; they are not probabilities.
+    """
+    frame, cut = load_incident(source, inject_time)
+    return _default_ranker().rank(frame, inject_time=cut, top_k=top_k, method=method)

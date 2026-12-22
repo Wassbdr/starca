@@ -5,7 +5,12 @@ Export timestamps and numeric readings to CSV. Use one row per timestamp, a `tim
 ```sh
 rca rank examples/incident.csv --inject-time 1700000002 --top-k 2
 rca rank examples/incident.csv --inject-time 1700000002 --json
+rca rank examples/incident.csv --inject-time 1700000002 --method nsigma
 ```
+
+`--method` chooses the ranking: `sta` (default) is the packaged model, `nsigma` and `baro` follow the `nsigma` and `robust_scorer` rules of [fse-baro](https://github.com/phamquiluan/baro) 0.2.2 on the same window. In Python, pass `method=`. Their scores are not on the same scale as `sta` scores. They skip metrics that are constant before or after the start, so a service can be missing from their ranking.
+
+With `sta`, a last line says whether nsigma puts the same service first: `nsigma agrees`, or `nsigma puts X first: check both`. With `--json` this line goes to standard error and the output stays a list.
 
 To reuse a timestamp, put it in an adjacent `inject_time.txt`. A case directory may contain RCAEval `metrics.json`, `metrics.parquet` (install the `data` extra), `data.csv`, or `metrics.csv`.
 

@@ -7,10 +7,10 @@ import pandas as pd
 import pytest
 import torch
 
-from rca_pipeline import ranking, train_re1
+from rca_pipeline import rank, ranking, train_re1
 from rca_pipeline.bench_data import Case
 from rca_pipeline.bench_sta import incident_logits, prepare
-from rca_pipeline.cli import main
+from rca_pipeline.cli import _agreement, main
 from rca_pipeline.ranking import DEFAULT_BUNDLE, Ranker
 
 
@@ -98,3 +98,73 @@ def test_cli_shows_the_first_reason(frame, tmp_path, capsys, monkeypatch):
     main()
     cart = next(c for c in json.loads(capsys.readouterr().out) if c["service"] == "cart")
     assert [r["metric"] for r in cart["reasons"]] == ["cpu", "mem"]
+
+
+def _reference_frame():
+    return pd.DataFrame(
+        {
+            "time": range(10),
+            # before: mean 3, population sd sqrt(2); median 3, quartile range 2
+            "cart_cpu": [1, 2, 3, 4, 5] + [3, 3, 3, 3, 13],
+            # before: mean 2, population sd 4; median 0, quartile range 0 (scaled by 1)
+            "order_cpu": [0, 0, 0, 0, 10] + [0, 0, 0, 0, 22],
+            # constant after the start, so fse-baro drops it
+            "user_cpu": [0, 1, 0, 1, 0] + [90] * 5,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "method,expected",
+    [
+        ("nsigma", [("cart", 10 / 2**0.5), ("order", 5.0)]),
+        ("baro", [("order", 22.0), ("cart", 5.0)]),
+    ],
+)
+def test_reference_methods_match_hand_computed_scores(method, expected):
+    result = rank(_reference_frame(), inject_time=5, method=method)
+    assert [(c.service, c.rank) for c in result] == [
+        (name, place) for place, (name, _) in enumerate(expected, 1)
+    ]
+    assert [c.score for c in result] == pytest.approx([score for _, score in expected])
+
+
+def test_reference_methods_read_memory_in_megabytes():
+    # Quartile range 0 before the start, so the scale is 1 and the unit decides the score.
+    frame = pd.DataFrame({"time": range(7), "cart_mem": [1e6] * 4 + [3e6, 1e6, 4e6]})
+    (cart,) = rank(frame, inject_time=5, method="baro")
+    assert cart.score == pytest.approx(3.0)
+
+
+def test_unknown_method_and_unrankable_export():
+    with pytest.raises(ValueError, match="sta, nsigma, baro"):
+        rank(_reference_frame(), inject_time=5, method="zscore")
+    flat = pd.DataFrame({"time": [0, 1], "cart_cpu": [1, 2]})
+    with pytest.raises(ValueError, match="use method sta"):
+        rank(flat, inject_time=1, method="nsigma")
+
+
+@pytest.mark.parametrize(
+    "first,line", [("cart", "nsigma agrees"), ("order", "nsigma puts cart first: check both")]
+)
+def test_cli_says_whether_nsigma_agrees(first, line):
+    assert _agreement(first, _reference_frame(), 5) == line
+
+
+def test_cli_agreement_line_and_method_option(tmp_path, capsys, monkeypatch):
+    path = tmp_path / "export.csv"
+    _reference_frame().to_csv(path, index=False)
+    base = ["rca", "rank", str(path), "--inject-time", "5"]
+    monkeypatch.setattr(sys, "argv", base)
+    main()
+    assert capsys.readouterr().out.splitlines()[-1].startswith("nsigma ")
+    monkeypatch.setattr(sys, "argv", [*base, "--json"])
+    main()
+    captured = capsys.readouterr()
+    assert isinstance(json.loads(captured.out), list)
+    assert captured.err.startswith("nsigma ")
+    monkeypatch.setattr(sys, "argv", [*base, "--method", "baro"])
+    main()
+    out = capsys.readouterr().out
+    assert "nsigma" not in out
+    assert out.splitlines()[1].split()[1] == "order"

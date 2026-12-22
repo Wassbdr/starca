@@ -8,6 +8,8 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    import pandas as pd
+
     from rca_pipeline.ranking import Candidate
 
 
@@ -20,6 +22,17 @@ def _why(candidate: "Candidate") -> str:
     return f"{top.metric} {top.before:.3g} -> {top.after:.3g} ({top.deviation:+.{digits}f} sd)"
 
 
+def _agreement(first: str, frame: "pd.DataFrame", cut: int) -> str:
+    """Say whether nsigma puts the same service first as sta."""
+    from rca_pipeline.ranking import rank
+
+    try:
+        other = rank(frame, inject_time=cut, top_k=1, method="nsigma")[0].service
+    except ValueError:
+        return "nsigma ranks no service (no metric varies before and after): check the export"
+    return "nsigma agrees" if other == first else f"nsigma puts {other} first: check both"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="rca", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -29,6 +42,12 @@ def main() -> None:
     rank_parser.add_argument("source", metavar="CASE_OR_METRICS")
     rank_parser.add_argument("--inject-time", type=int)
     rank_parser.add_argument("--top-k", type=int, default=3)
+    rank_parser.add_argument(
+        "--method",
+        choices=("sta", "nsigma", "baro"),
+        default="sta",
+        help="sta: packaged model (default); nsigma, baro: the fse-baro rules.",
+    )
     rank_parser.add_argument("--json", action="store_true", help="Emit candidates as JSON.")
     commands.add_parser("bench", help="Run the public benchmark.")
     commands.add_parser("data", help="Download the pinned public dataset.")
@@ -47,12 +66,14 @@ def main() -> None:
         return
     args = parser.parse_args()
     logging.getLogger("rca_pipeline.model_sta").setLevel(logging.WARNING)
-    from rca_pipeline.ranking import rank
+    from rca_pipeline.ranking import load_incident, rank
 
     try:
-        candidates = rank(args.source, inject_time=args.inject_time, top_k=args.top_k)
+        frame, cut = load_incident(args.source, args.inject_time)
+        candidates = rank(frame, inject_time=cut, top_k=args.top_k, method=args.method)
     except (OSError, TypeError, ValueError, ImportError) as exc:
         rank_parser.exit(2, f"rca rank: {exc}\n")
+    note = _agreement(candidates[0].service, frame, cut) if args.method == "sta" else None
     if args.json:
         print(json.dumps([asdict(candidate) for candidate in candidates], allow_nan=False))
     else:
@@ -62,6 +83,9 @@ def main() -> None:
                 f"{candidate.rank:>4}  {candidate.service}  {candidate.score:.4f}  "
                 f"{_why(candidate)}"
             )
+    if note:
+        # Standard error keeps the JSON output a plain list.
+        print(note, file=sys.stderr if args.json else sys.stdout)
 
 
 if __name__ == "__main__":
