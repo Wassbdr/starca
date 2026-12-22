@@ -8,7 +8,7 @@ import pytest
 import torch
 
 from rca_pipeline import rank, ranking, train_re1
-from rca_pipeline.bench_data import Case
+from rca_pipeline.bench_data import Case, service_name
 from rca_pipeline.bench_sta import incident_logits, prepare
 from rca_pipeline.cli import _agreement, main
 from rca_pipeline.ranking import DEFAULT_BUNDLE, Ranker
@@ -168,3 +168,19 @@ def test_cli_agreement_line_and_method_option(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "nsigma" not in out
     assert out.splitlines()[1].split()[1] == "order"
+
+
+def test_first_underscore_separates_the_service_from_its_metric():
+    assert service_name("cart_container_cpu_usage") == "cart"
+    frame = pd.DataFrame(
+        {
+            "time": range(4),
+            "cart_container_cpu": [0, 1, 5, 6],
+            "cart_disk_io_time": [0, 1, 0, 1],
+            "order_cpu": [0, 1, 0, 1],
+        }
+    )
+    result = rank(frame, inject_time=2)
+    assert sorted(c.service for c in result) == ["cart", "order"]
+    cart = next(c for c in result if c.service == "cart")
+    assert [r.metric for r in cart.reasons] == ["container_cpu", "disk_io_time"]

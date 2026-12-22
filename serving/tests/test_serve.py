@@ -1,6 +1,7 @@
 """API contract tests for the STA inference service (serving/serve.py)."""
 
 import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -157,3 +158,26 @@ def test_predict_metrics_returns_every_reason(serve_module, monkeypatch):
         {"metric": "cpu", "before": 2.0, "after": 9.5, "deviation": 8.0, "direction": "up"},
         {"metric": "mem", "before": 6.0, "after": 2.5, "deviation": -4.0, "direction": "down"},
     ]
+
+
+def test_predict_metrics_keeps_order_and_ranks(serve_module, monkeypatch):
+    monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
+    monkeypatch.setattr(serve_module, "_BUNDLE", None)
+    monkeypatch.setattr(serve_module, "_RANKER", None)
+    metrics = {
+        "time": list(range(20)),
+        "cart_cpu": [1, 2] * 5 + [40] * 9 + [41],
+        "orders_cpu": [1, 2] * 5 + [3] * 9 + [2],
+        "users_cpu": [1, 2] * 10,
+    }
+    with TestClient(serve_module.app) as client:
+        body = client.post("/predict", json={"metrics": metrics, "inject_time": 10}).json()
+    expected = Ranker().rank(pd.DataFrame(metrics), inject_time=10)
+    got = body["candidates"]
+    assert [(c["service"], c["rank"]) for c in got] == [(c.service, c.rank) for c in expected]
+    assert [c["rank"] for c in got] == [1, 2, 3]
+    assert [c["score"] for c in got] == pytest.approx([c.score for c in expected])
+    assert [c["score"] for c in got] == sorted((c["score"] for c in got), reverse=True)
+    assert got[0]["service"] == "cart"
+    assert got[0]["reasons"][0]["metric"] == "cpu"
+    assert got[0]["reasons"][0]["direction"] == "up"
