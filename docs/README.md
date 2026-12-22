@@ -59,7 +59,6 @@ Vue d'ensemble scientifique et tables de résultats : [`../README.md`](../README
 |---|---|
 | [`arxiv/`](arxiv/) | Préprint LaTeX. `make paper` depuis la racine, ou `make -C docs/arxiv pdf`. |
 | [`rapport/`](rapport/) | Rapport de stage LaTeX. `make report` depuis la racine. |
-| `sota_anomalies.pdf` | Note de veille sur l'état de l'art. |
 
 Les figures des deux documents sont régénérées par `make figures`
 (`rca_pipeline/make_figures.py`) depuis les JSON de `results_transmission/`.
