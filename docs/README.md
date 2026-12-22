@@ -64,22 +64,15 @@ Les figures des deux documents sont régénérées par `make figures`
 Les intermédiaires LaTeX (`.aux`, `.bbl`, `.log`, PDF compilés) sont gitignorés :
 un clone frais contient les `.tex` et les figures, pas les PDF.
 
-### Absents d'un clone
-
-- **`docs/internal/`** - notes hebdomadaires, rapport de stage en markdown,
-  accompagnement maître de stage. Gitignoré volontairement (contenu personnel),
-  présent uniquement sur le poste d'origine.
-
 ## Artefacts de résultats : lesquels citer
 
 | Chemin | Statut |
 |---|---|
 | `results_transmission/paper_benchmark_*.json` | **Canonique.** Chiffres historiques, repris dans [`paper_results.md`](paper_results.md) et dans `PAPER.md`. |
-| `results_transmission/canonical_results_manifest.json` + `.sha256` | Instantané figé de soutenance. Ne jamais modifier. |
+| `results_transmission/canonical_results_manifest.json` | SHA-256 des fichiers de résultats et de démo, réécrit par `make manifest`. L'ancienne version est gardée dans `historical/`. |
 | `results_transmission/*_10seed.json` + `paper_benchmark_10seed.sha256` | Contrôle de robustesse à 10 graines. |
 | `results_transmission/baselines_rcaeval_ourprotocol.json` | Re-run isopérimétrique de BARO. |
-| `rca_pipeline/*_prepublish.json` | **Legacy, non canonique.** Issus d'un run à faible nombre d'epochs ; les champs `reference_top1` sont périmés et contredisent le run déterministe 5 graines. Ne pas citer. |
-| `results_transmission/comparability_matrix.json` | Verdicts d'isopérimétrie - mais **généré depuis les `*_prepublish.json` legacy** (3 graines, 90 cas), pas depuis le run canonique. Les verdicts tiennent, la signature de protocole qu'il affiche décrit le run legacy. Cf. [`COMPARABILITY_MATRIX.md`](COMPARABILITY_MATRIX.md). |
+| `results_transmission/comparability_matrix.json` | Verdicts d'isopérimétrie - mais **généré depuis d'anciens JSON `*_prepublish.json`, absents du dépôt** (3 graines, 90 cas), pas depuis le run canonique. Les verdicts tiennent, la signature de protocole qu'il affiche décrit le run legacy. Cf. [`COMPARABILITY_MATRIX.md`](COMPARABILITY_MATRIX.md). |
 
 Vérification d'intégrité :
 
@@ -88,6 +81,6 @@ Vérification d'intégrité :
 # paper_benchmark*.sha256 liste des noms nus → se lance depuis results_transmission/
 (cd results_transmission && sha256sum -c paper_benchmark.sha256)
 (cd results_transmission && sha256sum -c paper_benchmark_10seed.sha256)
-# canonical_results_manifest.json.sha256 liste un chemin depuis la racine
-sha256sum -c results_transmission/canonical_results_manifest.json.sha256
+# canonical_results_manifest.json se vérifie depuis la racine
+make verify-manifest
 ```

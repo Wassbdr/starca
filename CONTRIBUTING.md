@@ -45,16 +45,15 @@ reported result.
   `warmup = 10`, TrainTicket Avg@1 collapses from 73.3 % to 0.0 % (3 seeds,
   20 cases). Evidence: `results_transmission/warmup_real_trainticket_w{0,10}.json`.
   The guardrail is enforced at config-load time - do not weaken it.
-- **Never modify `results_transmission/canonical_results_manifest.json*`.** It is
-  the frozen defense artifact; its SHA-256 is what makes the reported numbers
-  verifiable. Regenerating results means writing a *new* file, not editing this one.
+- **Never edit `results_transmission/canonical_results_manifest.json` by hand.**
+  After regenerating a listed file, rewrite it with `make manifest`, then check it
+  with `make verify-manifest`.
 - **Never commit `*.pt`, `checkpoints/`, `datasets/`, `rcaeval/data/`, or
   generated `benchmark*.json`.** They are in `.gitignore` for a reason (`rcaeval/`
   alone is ~39 GB).
 - **Do not mock the loaders or the DB in integration tests.** An integration test
   that mocks its data source tests nothing.
-- Cite `paper_benchmark_*.json` only. The `rca_pipeline/*_prepublish.json` files
-  are short-epoch legacy artifacts whose `reference_top1` fields are stale.
+- Cite `paper_benchmark_*.json` only for historical figures.
 
 ## Commit convention
 

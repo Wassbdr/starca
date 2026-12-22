@@ -100,10 +100,14 @@ Sock Shop (14 microservices) on the internal cluster, with faults injected by Ch
 Read it as a tie between the two models at this size. Also:
 
 - Windows overlap (one step apart) and are split at random, so train and test windows come from the same fault runs. The score is optimistic and says nothing about new incidents.
-- These figures use the ADWIN filter. Without it STA reaches 0.776.
+- These figures use the ADWIN filter, which drops windows that follow a distribution shift: on average 19.8% of training windows and 5.9% of test windows. Without it STA reaches 0.776.
 - On the cascade scenario (network delay between `orders` and `orders-db`), STA collapses to 0.043 against 0.459 for GATv2.
 
-On synthetic graphs of 100 services, STA leads GATv2 by 2.3 points of `Avg@1` over 10 seeds, 0.528 against 0.505 ([`paper_benchmark_sim_10seed.json`](results_transmission/paper_benchmark_sim_10seed.json)).
+On synthetic graphs, over 10 seeds ([`paper_benchmark_sim_10seed.json`](results_transmission/paper_benchmark_sim_10seed.json)):
+
+- At 100 services, STA reaches an `Avg@1` of 0.528 ± 0.044 against 0.505 ± 0.045 for GATv2, a lead of 2.3 points.
+- At 20 services, STA is behind: 0.819 ± 0.097 against 0.828 ± 0.037.
+- At 100 services, the selector alone ties the full STA (0.529 ± 0.044 top-1 accuracy), so the second stage adds nothing there.
 
 ## Reproduce and documentation
 
