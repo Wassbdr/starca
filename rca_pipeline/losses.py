@@ -161,7 +161,7 @@ def variational_gib_loss(
     """
     # Float32 cannot represent 1 - 1e-8 (== 1.0 exactly), so a clamp at
     # 1-eps with the default eps is a no-op near 1 and KL(p || Bern(1))
-    # evaluates to inf with NaN gradients (the §5.4 warmup collapse on
+    # evaluates to inf with NaN gradients (the warmup collapse on
     # k == N topologies). Clamp with a float32-representable margin.
     margin = max(eps, 1e-6)
     p = M_soft.clamp(margin, 1.0 - margin)

@@ -432,7 +432,7 @@ def train_and_eval_sta(
         # k == N (small real topologies, e.g. RCAEval N=5): there is no
         # bottleneck to regularize, and KL(p || Bernoulli(1-eps)) blows up the
         # (1-p)*log((1-p)/eps) term - selector logits saturate and supervised
-        # training can never recover (the §5.4 collapse, isolated by ablation:
+        # training can never recover (the warmup collapse, isolated by ablation:
         # GIB-only warmup reproduces Avg@1=0.20, NCE-only does not).
         gib_active = target_rate < 1.0
         model.set_temperature(2.0)
