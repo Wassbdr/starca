@@ -42,12 +42,12 @@ A column that holds text stops the ranking, and the error names it.
 
 ## From Prometheus
 
-`rca_pipeline.prom_export` runs one range query per metric and writes that CSV. It needs a Prometheus URL and the incident start in Unix seconds:
+`rca export` (also `python -m rca_pipeline.prom_export`) runs one range query per metric and writes that CSV. It needs a Prometheus URL and the incident start, in Unix seconds or ISO 8601:
 
 ```sh
-python -m rca_pipeline.prom_export --url http://localhost:9090 --namespace shop \
-    --incident-start 1700000600 --before 600 --after 600 --step 15 --output incident.csv
-rca rank incident.csv --inject-time 1700000600
+rca export --url http://localhost:9090 --namespace shop \
+    --start 1700000600 --before 600 --after 600 --step 15 --output incident.csv
+rca rank incident.csv --start 1700000600
 ```
 
 The default queries read cAdvisor series (`container_cpu_usage_seconds_total`, `container_memory_working_set_bytes`, `container_fs_writes_bytes_total`, `container_sockets`) grouped by `pod`. Deployment and StatefulSet pod suffixes are removed, so `checkout-7d9f8c6b5-abcde` becomes `checkout` and replicas of one service are summed.
@@ -63,9 +63,11 @@ Your own queries go in a JSON file passed with `--queries`. Each key is a metric
 ```
 
 ```sh
-python -m rca_pipeline.prom_export --url http://localhost:9090 --queries queries.json \
-    --label service --incident-start 1700000600
+rca export --url http://localhost:9090 --queries queries.json \
+    --label service --start 1700000600
 ```
+
+Behind authentication, set `PROMETHEUS_TOKEN` (sent as a Bearer token) or pass `--header 'Name: value'` as often as needed; values are never printed, but a command line is visible to other users of the machine, so prefer the variable. Redirects are not followed. A period longer than 11,000 samples per series is fetched in several requests. A service that lacks a series for one of the metrics is named in a warning.
 
 Set `--step` to the scrape interval. Export at least a few minutes on each side of the start: the ranker compares each series with its own level before the incident. Check that the incident start and the Prometheus timestamps are both in seconds.
 

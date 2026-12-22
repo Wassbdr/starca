@@ -2,17 +2,32 @@
 
 Each query must return one series per service. The label named by --label
 becomes the service name and the query's key becomes the metric suffix.
+
+A token in PROMETHEUS_TOKEN is sent as a Bearer token.
+
+example:
+  rca export --url http://localhost:9090 --namespace shop --start 2023-11-14T22:23:20Z
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import sys
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
+import numpy as np
 import pandas as pd
 import requests
+
+from rca_pipeline.timeline import parse_start
+
+# Prometheus refuses a range query that would return more points than this per series.
+MAX_POINTS = 11_000
+HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
 # cAdvisor and kube-state-metrics names; replace them if your stack differs.
 DEFAULT_QUERIES = {
@@ -58,65 +73,232 @@ def to_frame(results: dict[str, list[dict]], label: str = "pod") -> pd.DataFrame
     return frame.reset_index(drop=True)
 
 
+def parse_headers(given: list[str], token: str | None) -> dict[str, str]:
+    """Request headers from --header and PROMETHEUS_TOKEN. Errors never show a value."""
+    headers = {}
+    for position, header in enumerate(given, 1):
+        name, separator, value = header.partition(":")
+        if not separator or not HEADER_NAME.fullmatch(name.strip()) or not _sendable(value):
+            raise ValueError(f"Write --header number {position} as 'Name: value' on one line.")
+        headers[name.strip()] = value.strip()
+    token = (token or "").strip()
+    if token and not any(name.lower() == "authorization" for name in headers):
+        if not _sendable(token):
+            raise ValueError("Set PROMETHEUS_TOKEN to the token alone, on one line.")
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def _sendable(value: str) -> bool:
+    text = value.strip()
+    return bool(text) and text.isascii() and text.isprintable()
+
+
+def _without_password(url: str) -> str:
+    parts = urlsplit(url)
+    return urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1]))
+
+
+def _spans(start: int, end: int, step: int) -> list[tuple[int, int]]:
+    """Consecutive ranges of at most MAX_POINTS samples that cover start to end."""
+    reach = (MAX_POINTS - 1) * step
+    return [(low, min(low + reach, end)) for low in range(start, end + 1, reach + step)]
+
+
+def _query(url: str, metric: str, params: dict, headers: dict[str, str], timeout: int) -> list:
+    shown = _without_password(url)
+    try:
+        response = requests.get(
+            f"{url.rstrip('/')}/api/v1/query_range",
+            params=params,
+            headers=headers,
+            timeout=timeout,
+            # A redirect would carry custom headers to a host the user did not name.
+            allow_redirects=False,
+        )
+    except requests.Timeout:
+        raise ValueError(
+            f"Prometheus at {shown} did not answer in {timeout} s: export a shorter period, "
+            "raise --step or raise --timeout."
+        ) from None
+    except requests.RequestException as exc:
+        raise ValueError(
+            f"Cannot reach Prometheus at {shown} ({type(exc).__name__}): check --url, that the "
+            "server runs and that any port-forward is open."
+        ) from None
+    if response.status_code in (401, 403):
+        raise ValueError(
+            f"Prometheus at {shown} refused access (HTTP {response.status_code}): set "
+            "PROMETHEUS_TOKEN, or pass --header 'Authorization: Bearer ...' with a token that "
+            "may read metrics."
+        )
+    if 300 <= response.status_code < 400:
+        raise ValueError(
+            f"{shown} redirects (HTTP {response.status_code}): pass the final URL to --url."
+        )
+    try:
+        payload = response.json()
+        status = payload.get("status")
+    except (ValueError, AttributeError):
+        payload, status = {}, None
+    if status == "error":
+        raise ValueError(
+            f"Prometheus rejected the {metric} query: {payload.get('error', payload)}. "
+            "Fix it in --queries, or check --step and the period."
+        )
+    if response.status_code >= 400 or status != "success":
+        raise ValueError(
+            f"{shown} did not answer like Prometheus (HTTP {response.status_code}): "
+            "--url must be the base URL, without /api/v1."
+        )
+    return payload["data"]["result"]
+
+
 def fetch(
-    url: str, queries: dict[str, str], start: int, end: int, step: int, timeout: int = 30
+    url: str,
+    queries: dict[str, str],
+    start: int,
+    end: int,
+    step: int,
+    timeout: int = 30,
+    headers: dict[str, str] | None = None,
 ) -> dict:
     results = {}
     for metric, query in queries.items():
-        response = requests.get(
-            f"{url.rstrip('/')}/api/v1/query_range",
-            params={"query": query, "start": start, "end": end, "step": step},
-            timeout=timeout,
-        )
-        response.raise_for_status()
-        payload = response.json()
-        if payload.get("status") != "success":
-            raise ValueError(
-                f"Prometheus rejected the {metric} query: {payload.get('error', payload)}"
+        results[metric] = [
+            series
+            for low, high in _spans(start, end, step)
+            for series in _query(
+                url,
+                metric,
+                {"query": query, "start": low, "end": high, "step": step},
+                headers or {},
+                timeout,
             )
-        results[metric] = payload["data"]["result"]
+        ]
     return results
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--url", required=True, help="Prometheus base URL, for example http://localhost:9090"
-    )
-    parser.add_argument("--incident-start", type=int, required=True, help="Unix seconds.")
-    parser.add_argument(
-        "--before", type=int, default=600, help="Seconds of normal operation to export."
-    )
-    parser.add_argument("--after", type=int, default=600, help="Seconds of incident to export.")
-    parser.add_argument(
-        "--step", type=int, default=15, help="Resolution in seconds; use the scrape interval."
-    )
-    parser.add_argument("--namespace", default="default")
-    parser.add_argument("--label", default="pod", help="Label that identifies a service.")
-    parser.add_argument(
-        "--queries", type=Path, help="JSON object mapping a metric suffix to PromQL."
-    )
-    parser.add_argument("--output", type=Path, default=Path("incident.csv"))
-    args = parser.parse_args(argv)
-    queries = json.loads(args.queries.read_text()) if args.queries else DEFAULT_QUERIES
-    queries = {
-        metric: query.replace("NAMESPACE", args.namespace) for metric, query in queries.items()
+def missing_series(results: dict[str, list[dict]], label: str) -> list[str]:
+    """One line per metric that some exported service has no series for."""
+    found = {
+        metric: {service_of(item["metric"], label) for item in series} - {""}
+        for metric, series in results.items()
     }
-    frame = to_frame(
-        fetch(
-            args.url,
-            queries,
-            args.incident_start - args.before,
-            args.incident_start + args.after,
-            args.step,
-        ),
-        args.label,
+    services = set().union(*found.values()) if found else set()
+    lines = []
+    for metric, present in sorted(found.items()):
+        absent = sorted(services - present)
+        if absent:
+            names = ", ".join(absent[:5]) + (f" and {len(absent) - 5} more" * (len(absent) > 5))
+            lines.append(f"Warning: no {metric} series for {names}.")
+    return lines
+
+
+def _start_time(value: str) -> int:
+    start = int(parse_start(value, np.array([1e9])))
+    if start >= 1e11:
+        raise ValueError("Give --start in Unix seconds, not milliseconds.")
+    return start
+
+
+def _load_queries(path: Path | None, namespace: str) -> dict[str, str]:
+    queries = DEFAULT_QUERIES
+    if path:
+        try:
+            queries = json.loads(path.read_text())
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Write valid JSON in {path}: {exc}") from None
+        if not (
+            isinstance(queries, dict)
+            and queries
+            and all(isinstance(query, str) for query in queries.values())
+        ):
+            raise ValueError(f"Write {path} as an object mapping a metric suffix to PromQL.")
+    return {metric: query.replace("NAMESPACE", namespace) for metric, query in queries.items()}
+
+
+def _export(args: argparse.Namespace) -> None:
+    if args.step < 1 or args.before < 0 or args.after < 0:
+        raise ValueError("Set --step to 1 or more, and --before and --after to 0 or more.")
+    headers = parse_headers(args.header, os.environ.get("PROMETHEUS_TOKEN"))
+    queries = _load_queries(args.queries, args.namespace)
+    start = _start_time(args.start)
+    results = fetch(
+        args.url,
+        queries,
+        start - args.before,
+        start + args.after,
+        args.step,
+        args.timeout,
+        headers,
     )
+    if not any(results.values()):
+        raise ValueError(
+            "No series matched: check --namespace, --start, --queries and that Prometheus "
+            "still holds that period."
+        )
+    frame = to_frame(results, args.label)
+    for line in missing_series(results, args.label):
+        print(line, file=sys.stderr)
     frame.to_csv(args.output, index=False)
     print(
         f"Wrote {args.output}: {len(frame)} rows, {frame.shape[1] - 1} series. "
-        f"Rank with: rca rank {args.output} --inject-time {args.incident_start}"
+        f"Rank with: rca rank {args.output} --start {start}"
     )
+
+
+def main(argv: list[str] | None = None, prog: str | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog=prog, description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--url", required=True, help="Prometheus base URL, for example http://localhost:9090."
+    )
+    parser.add_argument(
+        "--start",
+        "--incident-start",
+        required=True,
+        metavar="TIME",
+        help="Incident start: Unix seconds or an ISO 8601 date (UTC if it has no offset).",
+    )
+    parser.add_argument(
+        "--before", type=int, default=600, help="Seconds exported before the start (default 600)."
+    )
+    parser.add_argument(
+        "--after", type=int, default=600, help="Seconds exported from the start (default 600)."
+    )
+    parser.add_argument(
+        "--step",
+        type=int,
+        default=15,
+        help="Seconds between samples; use the scrape interval (default 15).",
+    )
+    parser.add_argument(
+        "--namespace",
+        default="default",
+        help="Replaces NAMESPACE in the queries (default: default).",
+    )
+    parser.add_argument("--label", default="pod", help="Label that names a service (default: pod).")
+    parser.add_argument("--queries", type=Path, help="JSON file mapping a metric suffix to PromQL.")
+    parser.add_argument(
+        "--header",
+        action="append",
+        default=[],
+        metavar="'NAME: VALUE'",
+        help="Header sent with each request, such as an Authorization one; repeatable.",
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=30, help="Seconds allowed per request (default 30)."
+    )
+    parser.add_argument(
+        "--output", type=Path, default=Path("incident.csv"), help="CSV file to write."
+    )
+    args = parser.parse_args(argv)
+    try:
+        _export(args)
+    except (OSError, ValueError, KeyError) as exc:
+        parser.exit(2, f"{parser.prog}: {exc}\n")
 
 
 if __name__ == "__main__":

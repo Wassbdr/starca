@@ -81,6 +81,7 @@ def main() -> None:
     rank_parser.add_argument("--json", action="store_true", help="Emit candidates as JSON.")
     commands.add_parser("bench", help="Run the public benchmark.")
     commands.add_parser("data", help="Download the pinned public dataset.")
+    commands.add_parser("export", help="Export an incident from Prometheus to CSV.")
     if len(sys.argv) > 1 and sys.argv[1] == "bench":
         from rca_pipeline.bench import main as bench
         from rca_pipeline.common import reexec_with_pinned_numerics
@@ -93,6 +94,11 @@ def main() -> None:
         from rca_pipeline.data import main as data
 
         data(sys.argv[2:], prog="rca data")
+        return
+    if len(sys.argv) > 1 and sys.argv[1] == "export":
+        from rca_pipeline.prom_export import main as export
+
+        export(sys.argv[2:], prog="rca export")
         return
     args = parser.parse_args()
     logging.getLogger("rca_pipeline.model_sta").setLevel(logging.WARNING)
