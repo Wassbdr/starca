@@ -60,6 +60,8 @@ flowchart LR
 
 Evaluated on public [RCAEval](docs/rcaeval_data.md) microservice incidents (metrics only, seeds `7, 42, 123`, single CPU thread per ranker; full tables, timings and paired 10,000-draw bootstrap intervals in [`benchmarks/results.md`](benchmarks/results.md)):
 
+The packaged model and this benchmark get no service call graph, only metrics. No information passes between services, so these scores say nothing about the value of the graph. Graph runs are in section 3 and in [`docs/paper_results.md`](docs/paper_results.md).
+
 ### 1. In-family 5-fold cross-validation (`RE1`, grouped by `(service, fault)`)
 
 | System | STA `AC@1` | STA `Avg@5` | Best reference `AC@1` | Best reference `Avg@5` | Paired `AC@1` gain [95% CI] |
