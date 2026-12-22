@@ -153,5 +153,5 @@ omit = [
 precision = 1
 show_missing = false
 skip_covered = false
-# Ratchet: baseline 18.2% (2026-06) minus a small margin. Raise as tests grow.
-fail_under = 16
+# Ratchet: just under the measured 32.8% (2026-12). Raise as tests grow.
+fail_under = 32
