@@ -98,11 +98,14 @@ On synthetic graphs of 100 services, STA leads GATv2 by 2.3 points of `Avg@1` ov
 
 ## Reproduce and documentation
 
+Tests, lint and the demo need the development and data tools. Install them first, in the same environment:
+
 ```sh
+make dev PYTHON=.venv/bin/python               # pytest, ruff, mypy, pyarrow, pre-commit hooks
 make test PYTHON=.venv/bin/python              # unit tests (rca_pipeline + FastAPI serving)
 make lint PYTHON=.venv/bin/python              # ruff + mypy
 make verify-manifest PYTHON=.venv/bin/python   # SHA-256 provenance verification
-make demo PYTHON=.venv/bin/python              # rank public showcase incident vs BARO
+make demo PYTHON=.venv/bin/python              # rank a public incident vs BARO (downloads it)
 ```
 
 See the [tutorial](docs/tutorial.md), [architecture](docs/architecture.md), [operations runbook](docs/OPERATIONS.md), [reproducibility notes](docs/reproducibility.md) and [MIT License](LICENSE).
