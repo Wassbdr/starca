@@ -39,7 +39,7 @@ Under the pinned environment the expected difference is zero: same fingerprints,
 | MKL forced to SSE4.2 (`MKL_ENABLE_INSTRUCTIONS=SSE4_2`) and default AVX-512 | Equal fingerprints |
 | Figshare JSON and Hugging Face Parquet | Equal feature fingerprints |
 | GitHub-hosted runner (Intel Xeon 6975P-C, CI job `public-bench`) and the development machine (another Intel Xeon) | Equal fingerprints on the Online Boutique subset; the job fails otherwise |
-| AMD CPU | Not measured. `MKL_CBWR=COMPATIBLE` is Intel's documented setting for identical results across vendors, but no AMD run has confirmed it here |
+| AMD Ryzen 5 5600H (under WSL2) and the reference in `benchmarks/ci_subset.json`, Online Boutique subset, seed 7 | Equal feature and model fingerprints, equal metrics. One AMD machine only |
 
 If your model fingerprint matches the one in `benchmarks/results.md`, every STA number matches to the printed digit. If it does not (other torch build, unpinned environment variables, a CPU on which the pinned path still differs), use the tolerance in the table below. It is the largest difference between the pinned torch 2.2.2 run and runs of the same command under torch 2.5.1 and 2.7.1, which give different fitted models, rounded up:
 
