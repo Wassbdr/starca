@@ -120,9 +120,12 @@ supported by the 2.x server. Resolve the alias to a version first
 `.github/workflows/release.yml` builds+pushes `rca-sta-{serve,watcher,train}`
 to GHCR (public, sha+semver) on main/tags. `docker/train.Dockerfile` is the
 training/retraining/initContainer image. `.dockerignore` keeps data out of
-the build context. `deploy.yml` runs `helm upgrade` on a **self-hosted**
-runner (cluster has private IPs) - `main`/`workflow_dispatch` only, never
-`pull_request`.
+the build context. Deployment is a manual `helm upgrade` run from a machine
+with cluster access (the cluster has private IPs):
+```
+helm upgrade --install rca-stack deploy/helm/rca-stack \
+  --namespace rca-sandbox --create-namespace --set image.tag=sha-<commit> --wait
+```
 
 ### Serving pulls the model by alias
 The serve pod's initContainer runs `serving/fetch_bundle.py` to download
@@ -164,6 +167,6 @@ timeline.
 
 - MLflow on SQLite + PVC (1 replica, `Recreate`). At scale: Postgres backend
   + object-store artifacts (documented path, not implemented).
-- CD via a self-hosted runner on `workflow_dispatch`/`main` only. At scale:
-  Argo CD (pull-based GitOps, no runner exposure).
+- No continuous deployment from this repository. At scale: Argo CD
+  (pull-based GitOps, no runner exposure).
 - Promotion is manual. At scale: automated gate + canary traffic-split.
