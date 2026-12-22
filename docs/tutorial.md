@@ -29,6 +29,8 @@ Each candidate says why: up to three of its measured metrics, the most deviated 
 
 Scores are relative to this incident, not probabilities. Check the leading service against deployment changes, errors, and upstream dependencies. If the root service has no metric in the export, the model cannot return it.
 
+`rca rank -` reads the CSV from standard input, `rca --version` prints the version, and `rca <command> --help` explains each option.
+
 ## Warnings
 
 `rca rank` still ranks, and exits 0, but prints a warning on standard error (in Python, a `RankingWarning`) when:

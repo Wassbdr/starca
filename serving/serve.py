@@ -59,7 +59,8 @@ PREDICT_LATENCY = Histogram(
 MODEL_INFO = Gauge(
     "rca_model_info",
     "Static info about the loaded model bundle (value is always 1).",
-    ["git_commit", "created_at", "num_nodes", "k"],
+    # Labels that do not apply to the loaded model stay empty, which Prometheus drops.
+    ["model_version", "fingerprint", "git_commit", "created_at", "num_nodes", "k"],
 )
 
 Instrumentator().instrument(app).expose(app)
@@ -92,6 +93,14 @@ def _load() -> None:
     global _BUNDLE, _RANKER
     if not BUNDLE_PATH:
         _RANKER = Ranker()
+        MODEL_INFO.labels(
+            model_version=_RANKER.version,
+            fingerprint=_RANKER.fingerprint[:12],
+            git_commit="",
+            created_at="",
+            num_nodes="",
+            k="",
+        ).set(1)
         logger.info("Loaded %s", _RANKER.version)
         return
     if not os.path.isdir(BUNDLE_PATH):
@@ -102,6 +111,8 @@ def _load() -> None:
     cfg = _BUNDLE.metadata["config"]
     card = _BUNDLE.metadata.get("model_card", {})
     MODEL_INFO.labels(
+        model_version=card.get("created_at_utc", "unknown"),
+        fingerprint="",
         git_commit=(card.get("git_commit") or "unknown")[:12],
         created_at=card.get("created_at_utc", "unknown"),
         num_nodes=str(cfg["num_nodes"]),

@@ -42,6 +42,12 @@ def _agreement(first: str, frame: "pd.DataFrame", cut: float) -> str:
     return "nsigma agrees" if other == first else f"nsigma puts {other} first: check both"
 
 
+def _read_stdin() -> "pd.DataFrame":
+    from rca_pipeline.ranking import read_export
+
+    return read_export(sys.stdin)
+
+
 def _load(source: str, start: str | None) -> "tuple[pd.DataFrame, float]":
     """Load the incident and print its warnings on standard error, which keeps JSON clean."""
     from rca_pipeline.ranking import checked_incident
@@ -49,20 +55,53 @@ def _load(source: str, start: str | None) -> "tuple[pd.DataFrame, float]":
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RankingWarning)
-        loaded = checked_incident(source, start)
+        loaded = checked_incident(_read_stdin() if source == "-" else source, start)
     for item in caught:
         if issubclass(item.category, RankingWarning):
             print(f"rca rank: {item.message}", file=sys.stderr)
     return loaded
 
 
+EXAMPLES = """example:
+  rca rank examples/incident.csv --start 1700000002 --top-k 2
+"""
+
+
+def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("starca")
+    except PackageNotFoundError:
+        return "unknown (not installed; run pip install -e .)"
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="rca", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="rca",
+        description=__doc__,
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"rca {_version()}",
+        help="Print the version and exit.",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     rank_parser = commands.add_parser(
-        "rank", help="Rank services from an RCAEval case or metrics export."
+        "rank",
+        help="Rank services from an RCAEval case or metrics export.",
+        description="Rank services from an RCAEval case or metrics export.",
+        epilog=EXAMPLES + "  cat incident.csv | rca rank - --start 2023-11-14T22:23:20Z --json\n",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    rank_parser.add_argument("source", metavar="CASE_OR_METRICS")
+    rank_parser.add_argument(
+        "source",
+        metavar="CASE_OR_METRICS",
+        help="Case directory, .csv, .json or .parquet file, or - for CSV on standard input.",
+    )
     rank_parser.add_argument(
         "--inject-time",
         "--start",
@@ -71,7 +110,9 @@ def main() -> None:
         help="Incident start: a Unix time in the units of the time column, or an ISO 8601 "
         "date (UTC if it has no offset). Estimated from the metrics if omitted.",
     )
-    rank_parser.add_argument("--top-k", type=int, default=3)
+    rank_parser.add_argument(
+        "--top-k", type=int, default=3, help="Number of services to print (default 3)."
+    )
     rank_parser.add_argument(
         "--method",
         choices=("sta", "nsigma", "baro"),

@@ -578,17 +578,41 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> None:
     default_data = root / "figshare" / "data"
     if not default_data.exists() and (root / "hf").exists():
         default_data = root / "hf"
-    parser = argparse.ArgumentParser(description=__doc__, prog=prog)
-    parser.add_argument("--data-root", type=Path, default=default_data)
-    parser.add_argument("--cache", type=Path, default=root / "reference-cache")
-    parser.add_argument("--output", type=Path, default=Path("benchmarks"))
-    parser.add_argument("--reference-python", default=str(Path.home() / ".venv-rcaeval/bin/python"))
-    parser.add_argument("--rcd-python", default=str(Path.home() / ".venv-rcaeval-rcd/bin/python"))
-    parser.add_argument(
-        "--seeds", type=lambda value: [int(seed) for seed in value.split(",")], default=[7, 42, 123]
+    parser = argparse.ArgumentParser(
+        description=__doc__, prog=prog, epilog="example: rca bench --split dev --seeds 7"
     )
-    parser.add_argument("--rows", type=int, default=300)
-    parser.add_argument("--epochs", type=int, default=36)
+    parser.add_argument(
+        "--data-root", type=Path, default=default_data, help="Folder holding the RCAEval cases."
+    )
+    parser.add_argument(
+        "--cache",
+        type=Path,
+        default=root / "reference-cache",
+        help="Folder of cached reference results.",
+    )
+    parser.add_argument(
+        "--output", type=Path, default=Path("benchmarks"), help="Folder the results are written to."
+    )
+    parser.add_argument(
+        "--reference-python",
+        default=str(Path.home() / ".venv-rcaeval/bin/python"),
+        help="Interpreter with the reference methods installed.",
+    )
+    parser.add_argument(
+        "--rcd-python",
+        default=str(Path.home() / ".venv-rcaeval-rcd/bin/python"),
+        help="Interpreter with RCD installed.",
+    )
+    parser.add_argument(
+        "--seeds",
+        type=lambda value: [int(seed) for seed in value.split(",")],
+        default=[7, 42, 123],
+        help="Comma-separated training seeds.",
+    )
+    parser.add_argument(
+        "--rows", type=int, default=300, help="Samples kept on each side of the start."
+    )
+    parser.add_argument("--epochs", type=int, default=36, help="Training epochs.")
     parser.add_argument("--folds", type=int, default=5, help="RE1 cross-validation folds.")
     parser.add_argument(
         "--workers",
@@ -596,18 +620,39 @@ def main(argv: list[str] | None = None, *, prog: str | None = None) -> None:
         default=default_workers(),
         help="Reference processes; default allows 2 GiB of available memory each.",
     )
-    parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument(
+        "--timeout", type=int, default=90, help="Seconds allowed per case for a reference method."
+    )
     parser.add_argument(
         "--tt-timeout",
         type=int,
         default=1800,
         help="Per-case budget for CIRCA and RCD on the Train Ticket sample.",
     )
-    parser.add_argument("--tt-limit", type=int, default=12)
-    parser.add_argument("--split", choices=("dev", "all"), default="all")
-    parser.add_argument("--variant", choices=VARIANTS, default="prior")
-    parser.add_argument("--systems", nargs="+", choices=tuple(SYSTEMS), default=list(SYSTEMS))
-    parser.add_argument("--methods", nargs="*", choices=METHODS, default=list(METHODS))
+    parser.add_argument(
+        "--tt-limit",
+        type=int,
+        default=12,
+        help="Train Ticket cases per suite for CIRCA and RCD; 0 for all.",
+    )
+    parser.add_argument("--split", choices=("dev", "all"), default="all", help="Cases to evaluate.")
+    parser.add_argument(
+        "--variant", choices=VARIANTS, default="prior", help="Model variant to run."
+    )
+    parser.add_argument(
+        "--systems",
+        nargs="+",
+        choices=tuple(SYSTEMS),
+        default=list(SYSTEMS),
+        help="Systems to include.",
+    )
+    parser.add_argument(
+        "--methods",
+        nargs="*",
+        choices=METHODS,
+        default=list(METHODS),
+        help="Reference methods to run.",
+    )
     parser.add_argument("--skip-references", action="store_true", help="Use cached results only.")
     args = parser.parse_args(argv)
     if (

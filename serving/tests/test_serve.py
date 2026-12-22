@@ -195,3 +195,14 @@ def test_predict_metrics_keeps_order_and_ranks(serve_module, monkeypatch):
     assert got[0]["service"] == "cart"
     assert got[0]["reasons"][0]["metric"] == "cpu"
     assert got[0]["reasons"][0]["direction"] == "up"
+
+
+def test_metrics_name_the_packaged_model(serve_module, monkeypatch):
+    monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
+    monkeypatch.setattr(serve_module, "_BUNDLE", None)
+    monkeypatch.setattr(serve_module, "_RANKER", None)
+    with TestClient(serve_module.app) as client:
+        text = client.get("/metrics").text
+    # The registry is shared by the whole process, so other models may be listed too.
+    (line,) = [line for line in text.splitlines() if 'model_version="re1-ensemble5-v2"' in line]
+    assert line.startswith("rca_model_info{") and line.endswith(" 1.0")

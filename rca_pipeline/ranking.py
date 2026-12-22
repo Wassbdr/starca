@@ -17,6 +17,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
+from typing import TextIO
 
 import numpy as np
 import pandas as pd
@@ -238,6 +239,23 @@ def _default_ranker() -> Ranker:
     return Ranker()
 
 
+EMPTY_EXPORT = (
+    "The export holds no readings: supply a header line with a time column and service_metric "
+    "columns, then one row per timestamp. Check the query and the period you exported."
+)
+
+
+def read_export(source: Path | TextIO) -> pd.DataFrame:
+    """Read a metrics file, or CSV from a stream, and reject an empty one."""
+    try:
+        frame = read_metrics(source) if isinstance(source, Path) else pd.read_csv(source)
+    except pd.errors.EmptyDataError:
+        raise ValueError(EMPTY_EXPORT) from None
+    if frame.empty:
+        raise ValueError(EMPTY_EXPORT)
+    return frame
+
+
 def load_incident(
     source: str | Path | pd.DataFrame, inject_time: float | str | datetime | None = None
 ) -> tuple[pd.DataFrame, float]:
@@ -246,6 +264,8 @@ def load_incident(
     Without a start, given or in an adjacent inject_time.txt, it is estimated.
     """
     if isinstance(source, pd.DataFrame):
+        if source.empty:
+            raise ValueError(EMPTY_EXPORT)
         frame = source
     else:
         path = Path(source)
@@ -269,7 +289,7 @@ def load_incident(
                         f"Write a Unix time or ISO 8601 date to {sidecar} or set inject_time."
                     )
                 inject_time = words[0]
-        frame = read_metrics(path)
+        frame = read_export(path)
     frame = with_epoch_times(frame)
     return frame, resolve_start(frame, inject_time)
 
