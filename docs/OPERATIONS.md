@@ -18,7 +18,7 @@ Versioned configs live in `configs/`:
 | `configs/train_sockshop.yaml` | `python -m rca_pipeline.train_and_persist` |
 
 Unknown keys and type errors fail loudly. The real-data guardrail
-(`sta_contrastive_warmup > 0` on real datasets, README §5.4) is rejected at
+(`sta_contrastive_warmup > 0` on real datasets, see `CONTRIBUTING.md`, "Guardrails") is rejected at
 YAML load time unless `allow_real_warmup: true` is set explicitly.
 
 ## 2. Model lifecycle (current state)
@@ -31,8 +31,9 @@ uvicorn serving.serve:app                           # serves the bundle
 ```
 
 The bundle is **not** baked into the Docker image. The serve container reads
-`MODEL_BUNDLE` (default `/app/checkpoints/sta_sockshop_v1`); in Kubernetes the
-bundle is mounted from a volume (`serving/k8s-deployment.yaml`). Each bundle's
+`MODEL_BUNDLE`. When it is unset, the service uses the packaged RE1 model. The
+Kubernetes manifests set it to `/app/checkpoints/sta_sockshop_v1`, mounted from a
+volume (`serving/k8s-deployment.yaml`). Each bundle's
 `metadata.json` carries full provenance: git commit, training info, HPO source,
 torch/python versions.
 

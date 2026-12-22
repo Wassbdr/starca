@@ -420,7 +420,7 @@ def train_and_eval_sta(
 
     # ---- Contrastive warmup (InfoNCE on Z_subgraph + variational GIB) ----
     # warmup_mode="legacy" reproduces the documented real-data collapse
-    # (README §5.4): anchors AND negatives are random halves of the same
+    # (CONTRIBUTING.md): anchors AND negatives are random halves of the same
     # all-anomalous pool, so most negatives share the anchor's root cause
     # and InfoNCE tears same-class embeddings apart. "class_aware" masks
     # same-class pairs out of the negative set (losses.class_aware_info_nce_loss).

@@ -1,5 +1,5 @@
-# Canonical RCAEval real-data benchmark settings (README §5).
-# Guardrail: sta_contrastive_warmup must stay 0 on real data (README §5.4);
+# Canonical RCAEval real-data benchmark settings.
+# Guardrail: sta_contrastive_warmup must stay 0 on real data (CONTRIBUTING.md);
 # setting it >0 without allow_real_warmup=true fails validation.
 dataset: all
 seeds: "42,123,7"

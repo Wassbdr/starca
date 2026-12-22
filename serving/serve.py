@@ -40,7 +40,7 @@ DEFAULT_TOP_K = int(os.environ.get("DEFAULT_TOP_K", "3"))
 app = FastAPI(
     title="STA RCA Inference",
     description="Root cause analysis serving for microservice failures.",
-    version="1.0.0",
+    version="0.4.0",
 )
 
 # Custom counters / histograms (in addition to the auto-instrumentation)

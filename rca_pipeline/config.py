@@ -9,7 +9,7 @@ argparse *defaults*, so precedence is:
 Keys use the argparse dest names (underscores). Unknown keys are rejected
 (``extra="forbid"``) so a typo fails loudly instead of being ignored.
 
-The real-data contrastive-warmup guardrail (README §5.4) is enforced here at
+The real-data contrastive-warmup guardrail (CONTRIBUTING.md) is enforced here at
 YAML load time, mirroring the runtime guard in ``benchmark_real.py``.
 """
 

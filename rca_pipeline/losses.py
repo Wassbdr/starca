@@ -60,7 +60,7 @@ def class_aware_info_nce_loss(
 ) -> torch.Tensor:
     """InfoNCE where negatives are restricted to *different-class* samples.
 
-    Motivation (real-data warmup collapse, README §5.4): on real datasets the
+    Motivation (real-data warmup collapse, CONTRIBUTING.md): on real datasets the
     warmup pool contains only anomalous windows of a handful of root-cause
     classes. Plain InfoNCE then pushes apart windows that share the anchor's
     root cause, destroying the selector before supervised training starts
