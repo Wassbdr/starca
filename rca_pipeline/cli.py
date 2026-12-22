@@ -10,16 +10,24 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import pandas as pd
 
-    from rca_pipeline.ranking import Candidate
+    from rca_pipeline.ranking import Candidate, Reason
+
+
+def _describe(reason: "Reason") -> str:
+    size = "flat before"
+    if reason.deviation is not None:
+        digits = 1 if abs(reason.deviation) < 10 else 0
+        size = f"{reason.deviation:+.{digits}f} sd"
+    return f"{reason.metric} {reason.before:.3g} -> peak {reason.peak:.3g} ({size})"
 
 
 def _why(candidate: "Candidate") -> str:
-    """Summarize the most deviated metric; --json lists the others."""
+    """Summarize the most deviated metric and the first that left a flat level."""
     if not candidate.reasons:
         return "-"
-    top = candidate.reasons[0]
-    digits = 1 if abs(top.deviation) < 10 else 0
-    return f"{top.metric} {top.before:.3g} -> {top.after:.3g} ({top.deviation:+.{digits}f} sd)"
+    shown = [candidate.reasons[0]]
+    shown += [r for r in candidate.reasons[1:] if r.deviation is None][:1]
+    return "; ".join(map(_describe, shown))
 
 
 def _agreement(first: str, frame: "pd.DataFrame", cut: int) -> str:

@@ -159,8 +159,9 @@ class PredictedReason(BaseModel):
     metric: str
     before: float
     after: float
-    deviation: float
+    deviation: Optional[float]  # null: the metric was flat before the start
     direction: str
+    peak: float
 
 
 class PredictedCandidate(BaseModel):

@@ -46,8 +46,11 @@ class Reason:
     metric: str
     before: float
     after: float
-    deviation: float  # farthest reading after the start, in standard deviations of before
+    # Farthest reading after the start, in standard deviations of the period before;
+    # None when the metric was flat before the start, which leaves no scale.
+    deviation: float | None
     direction: str  # "up" or "down"
+    peak: float  # the farthest reading after the start
 
 
 @dataclass(frozen=True)
@@ -63,15 +66,23 @@ def _standardize(scores: np.ndarray) -> np.ndarray:
 
 
 def _deviations(window: pd.DataFrame, cut: int) -> dict[str, Reason]:
-    """Describe, per column, each metric that varies on both sides of the cut."""
+    """Describe, per column, each metric that moved after the cut.
+
+    A metric that varies on both sides of the cut gets a deviation. One that was flat
+    before it and then left that level gets none, and does not count in the score.
+    """
     columns = [name for name in window.columns if "_" in name]
     values = window[columns].to_numpy(dtype=np.float64)
     mask = window.time.to_numpy() < cut
     before, after = values[mask], values[~mask]
-    varying = (before != before[0]).any(axis=0) & (after != after[0]).any(axis=0)
+    flat = (before == before[0]).all(axis=0)
+    measured = ~flat & (after != after[0]).any(axis=0)
+    moved = flat & (after != before[0]).any(axis=0)
     spread = before.std(axis=0)
-    offsets = (after - before.mean(axis=0)) / np.where(spread > 0, spread, 1)
-    peaks = offsets[np.abs(offsets).argmax(axis=0), np.arange(len(columns))]
+    centre = np.where(flat, before[0], before.mean(axis=0))
+    offsets = (after - centre) / np.where(measured, spread, 1)
+    rows, order = np.abs(offsets).argmax(axis=0), np.arange(len(columns))
+    peaks, readings = offsets[rows, order], after[rows, order]
     medians = zip(np.median(before, axis=0), np.median(after, axis=0))
     return {
         name: Reason(
@@ -79,10 +90,13 @@ def _deviations(window: pd.DataFrame, cut: int) -> dict[str, Reason]:
             name.removeprefix(f"{service_name(name)}_"),
             float(low),
             float(high),
-            float(peak),
-            "up" if peak > 0 else "down",
+            float(offset) if measurable else None,
+            "up" if offset > 0 else "down",
+            float(reading),
         )
-        for name, (low, high), peak, keep in zip(columns, medians, peaks, varying)
+        for name, (low, high), offset, reading, measurable, keep in zip(
+            columns, medians, peaks, readings, measured, measured | moved
+        )
         if keep
     }
 
@@ -90,14 +104,27 @@ def _deviations(window: pd.DataFrame, cut: int) -> dict[str, Reason]:
 def _statistical_scores(deviations: dict[str, Reason], names: tuple[str, ...]) -> np.ndarray:
     strongest = dict.fromkeys(names, 0.0)
     for column, reason in deviations.items():
+        if reason.deviation is None:
+            continue
         service = service_name(column)
         strongest[service] = max(strongest[service], abs(reason.deviation))
     return np.log1p(np.array([strongest[name] for name in names]))
 
 
 def _reasons(deviations: dict[str, Reason], service: str) -> tuple[Reason, ...]:
+    """The most deviated metrics, then those that left a flat level, MAX_REASONS of each."""
     mine = [reason for column, reason in deviations.items() if service_name(column) == service]
-    return tuple(sorted(mine, key=lambda r: abs(r.deviation), reverse=True)[:MAX_REASONS])
+    measured = sorted(
+        (r for r in mine if r.deviation is not None),
+        key=lambda r: abs(r.deviation or 0.0),
+        reverse=True,
+    )
+    flat = sorted(
+        (r for r in mine if r.deviation is None),
+        key=lambda r: abs(r.peak - r.before) / abs(r.before) if r.before else np.inf,
+        reverse=True,
+    )
+    return (*measured[:MAX_REASONS], *flat[:MAX_REASONS])
 
 
 def _reference_scores(

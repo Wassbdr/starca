@@ -23,7 +23,7 @@ def frame():
             "cart_cpu": before + after + [11],  # mean 1, sd 1: largest |z| is 10
             "cart_mem": before + after + [3],  # largest |z| is 2
             "order_cpu": before + after + [0],  # largest |z| is 1
-            "user_cpu": [5] * 10 + [50] * 10,  # constant before the start: ignored
+            "user_cpu": [5] * 10 + [50] * 10,  # constant before the start: not scored
         }
     )
 
@@ -83,7 +83,10 @@ def test_candidates_say_why(frame):
         "down",
     )
     assert (cpu.before, cpu.after, cpu.deviation, cpu.direction) == (1, 1, 10, "up")
-    assert by_service["user"] == ()
+    assert [(r.metric, r.before, r.peak, r.deviation) for r in by_service["user"]] == [
+        ("cpu", 5, 50, None)
+    ]
+    assert (latency.peak, cpu.peak) == (88, 11)
 
 
 def test_cli_shows_the_first_reason(frame, tmp_path, capsys, monkeypatch):
@@ -93,11 +96,23 @@ def test_cli_shows_the_first_reason(frame, tmp_path, capsys, monkeypatch):
     main()
     out = capsys.readouterr().out
     assert "Why" in out.splitlines()[0]
-    assert "cpu 1 -> 1 (+10 sd)" in out
+    assert "cpu 1 -> peak 11 (+10 sd)" in out
+    assert "cpu 5 -> peak 50 (flat before)" in out
     monkeypatch.setattr(sys, "argv", [*sys.argv, "--json"])
     main()
     cart = next(c for c in json.loads(capsys.readouterr().out) if c["service"] == "cart")
     assert [r["metric"] for r in cart["reasons"]] == ["cpu", "mem"]
+    assert [r["peak"] for r in cart["reasons"]] == [11, 3]
+
+
+def test_flat_before_metrics_come_last_and_do_not_move_the_scores(frame):
+    frame["cart_error"] = [0] * 10 + [0] * 9 + [4]
+    with_flat = Ranker().rank(frame, inject_time=10, top_k=3)
+    cart = next(c for c in with_flat if c.service == "cart")
+    assert [r.metric for r in cart.reasons] == ["cpu", "mem", "error"]
+    assert (cart.reasons[-1].deviation, cart.reasons[-1].direction) == (None, "up")
+    stat = ranking._statistical_scores(ranking._deviations(frame, 10), ("cart", "order", "user"))
+    assert stat == pytest.approx(np.log1p([10.0, 1.0, 0.0]))
 
 
 def _reference_frame():
