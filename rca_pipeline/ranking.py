@@ -31,9 +31,10 @@ from rca_pipeline.bench_data import (
     service_name,
 )
 from rca_pipeline.bench_sta import METRICS, FittedSTA, Incident, incident_logits, prepare
+from rca_pipeline.checks import warn_about_export
 from rca_pipeline.common import state_fingerprint
 from rca_pipeline.model_sta import SelectThenAnalyze
-from rca_pipeline.timeline import resolve_start, with_epoch_times
+from rca_pipeline.timeline import numeric_columns, resolve_start, with_epoch_times
 
 DEFAULT_BUNDLE = Path(__file__).with_name("re1.pt")
 STAT_WEIGHT = 0.5
@@ -197,11 +198,7 @@ class Ranker:
         if not all(isinstance(name, str) for name in frame.columns):
             raise ValueError("Use string column names of the form service_metric.")
 
-        columns = ["time", *(name for name in frame.columns if "_" in name)]
-        try:
-            numeric = frame[columns].apply(pd.to_numeric, errors="raise")
-        except (TypeError, ValueError) as exc:
-            raise ValueError("Supply numeric timestamps and metric readings.") from exc
+        numeric = numeric_columns(frame, ["time", *(n for n in frame.columns if "_" in n)])
         if not np.isfinite(numeric["time"].to_numpy()).all():
             raise ValueError("Supply finite timestamps in the same units as inject_time.")
         window = observation_window(numeric, inject_time, self.rows)
@@ -277,6 +274,15 @@ def load_incident(
     return frame, resolve_start(frame, inject_time)
 
 
+def checked_incident(
+    source: str | Path | pd.DataFrame, inject_time: float | str | datetime | None = None
+) -> tuple[pd.DataFrame, float]:
+    """load_incident, with a RankingWarning for whatever weakens the ranking."""
+    frame, cut = load_incident(source, inject_time)
+    warn_about_export(frame, cut, _default_ranker().rows)
+    return frame, cut
+
+
 def rank(
     source: str | Path | pd.DataFrame,
     *,
@@ -293,5 +299,5 @@ def rank(
     method is "sta" (the packaged ensemble), "nsigma" or "baro".
     Scores order candidates within this incident; they are not probabilities.
     """
-    frame, cut = load_incident(source, inject_time)
+    frame, cut = checked_incident(source, inject_time)
     return _default_ranker().rank(frame, inject_time=cut, top_k=top_k, method=method)

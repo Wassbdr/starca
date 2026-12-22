@@ -177,7 +177,7 @@ def test_cli_agreement_line_and_method_option(tmp_path, capsys, monkeypatch):
     main()
     captured = capsys.readouterr()
     assert isinstance(json.loads(captured.out), list)
-    assert captured.err.startswith("nsigma ")
+    assert captured.err.splitlines()[-1].startswith("nsigma ")  # after the warnings
     monkeypatch.setattr(sys, "argv", [*base, "--method", "baro"])
     main()
     out = capsys.readouterr().out

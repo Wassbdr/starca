@@ -29,6 +29,17 @@ Each candidate says why: up to three of its measured metrics, the most deviated 
 
 Scores are relative to this incident, not probabilities. Check the leading service against deployment changes, errors, and upstream dependencies. If the root service has no metric in the export, the model cannot return it.
 
+## Warnings
+
+`rca rank` still ranks, and exits 0, but prints a warning on standard error (in Python, a `RankingWarning`) when:
+
+- columns such as `shop_cart_cpu` and `shop_redis_cpu` are all filed under `shop`, because the first underscore ends the service name;
+- no series moves beyond what noise alone can reach, `sqrt(2 ln(2 n))` standard deviations over the `n` readings after the start (about 5 for 100,000);
+- every value of a service is missing;
+- there are fewer than 10 samples before or from the start.
+
+A column that holds text stops the ranking, and the error names it.
+
 ## From Prometheus
 
 `rca_pipeline.prom_export` runs one range query per metric and writes that CSV. It needs a Prometheus URL and the incident start in Unix seconds:

@@ -33,10 +33,10 @@ def _why(candidate: "Candidate") -> str:
 
 def _agreement(first: str, frame: "pd.DataFrame", cut: float) -> str:
     """Say whether nsigma puts the same service first as sta."""
-    from rca_pipeline.ranking import rank
+    from rca_pipeline.ranking import _default_ranker
 
     try:
-        other = rank(frame, inject_time=cut, top_k=1, method="nsigma")[0].service
+        other = _default_ranker().rank(frame, inject_time=cut, top_k=1, method="nsigma")[0].service
     except ValueError:
         return "nsigma ranks no service (no metric varies before and after): check the export"
     return "nsigma agrees" if other == first else f"nsigma puts {other} first: check both"
@@ -44,12 +44,12 @@ def _agreement(first: str, frame: "pd.DataFrame", cut: float) -> str:
 
 def _load(source: str, start: str | None) -> "tuple[pd.DataFrame, float]":
     """Load the incident and print its warnings on standard error, which keeps JSON clean."""
-    from rca_pipeline.ranking import load_incident
+    from rca_pipeline.ranking import checked_incident
     from rca_pipeline.timeline import RankingWarning
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", RankingWarning)
-        loaded = load_incident(source, start)
+        loaded = checked_incident(source, start)
     for item in caught:
         if issubclass(item.category, RankingWarning):
             print(f"rca rank: {item.message}", file=sys.stderr)
@@ -96,11 +96,13 @@ def main() -> None:
         return
     args = parser.parse_args()
     logging.getLogger("rca_pipeline.model_sta").setLevel(logging.WARNING)
-    from rca_pipeline.ranking import rank
+    from rca_pipeline.ranking import _default_ranker
 
     try:
         frame, cut = _load(args.source, args.inject_time)
-        candidates = rank(frame, inject_time=cut, top_k=args.top_k, method=args.method)
+        candidates = _default_ranker().rank(
+            frame, inject_time=cut, top_k=args.top_k, method=args.method
+        )
     except (OSError, TypeError, ValueError, ImportError) as exc:
         rank_parser.exit(2, f"rca rank: {exc}\n")
     note = _agreement(candidates[0].service, frame, cut) if args.method == "sta" else None

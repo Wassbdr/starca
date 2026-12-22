@@ -50,6 +50,22 @@ def with_epoch_times(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.assign(time=seconds)
 
 
+def numeric_columns(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    """The columns as numbers, naming the first one that holds text."""
+    converted = {}
+    for name in columns:
+        try:
+            converted[name] = pd.to_numeric(frame[name], errors="raise")
+        except (TypeError, ValueError) as exc:
+            text = frame[name][pd.to_numeric(frame[name], errors="coerce").isna()].dropna()
+            found = f", such as {str(text.iloc[0])[:40]!r}" if len(text) else ""
+            raise ValueError(
+                f"Column {name!r} holds text{found}. Supply numeric timestamps and metric "
+                "readings, or remove the column."
+            ) from exc
+    return pd.DataFrame(converted, index=frame.index)
+
+
 def _whole(value: float) -> float:
     return int(value) if float(value).is_integer() else float(value)
 
@@ -120,10 +136,7 @@ def estimate_start(frame: pd.DataFrame) -> float:
         for name in frame.columns
         if isinstance(name, str) and "_" in name and not name.endswith("_latency-50")
     ]
-    try:
-        numeric = frame[["time", *columns]].apply(pd.to_numeric, errors="raise")
-    except (TypeError, ValueError) as exc:
-        raise ValueError("Supply numeric timestamps and metric readings.") from exc
+    numeric = numeric_columns(frame, ["time", *columns])
     if not np.isfinite(numeric["time"].to_numpy(dtype=np.float64)).all():
         raise ValueError("Supply finite timestamps.")
     numeric = numeric.sort_values("time").replace([np.inf, -np.inf], np.nan).ffill().fillna(0)
