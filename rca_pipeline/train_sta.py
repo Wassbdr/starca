@@ -22,7 +22,7 @@ Phase 2 -- Supervised fine-tuning:
     - Both paths also give gradient to the selector through the STE.
 
 Usage:
-    python train_sta.py --dataset scalable_dataset_N100.pt --num-nodes 100 --k 10
+    python -m rca_pipeline.train_sta --dataset scalable_dataset_N100.pt --num-nodes 100 --k 10
 """
 
 import argparse
@@ -33,12 +33,13 @@ from typing import Dict, List, Optional
 import torch
 import torch.nn.functional as F
 import torch.optim as optim
-from augment import augment_positive
-from common import set_all_seeds
-from k_selection import get_optimal_k
-from losses import info_nce_loss, variational_gib_loss
-from model_sta import SelectThenAnalyze
 from torch_geometric.data import Data
+
+from rca_pipeline.augment import augment_positive
+from rca_pipeline.common import set_all_seeds
+from rca_pipeline.k_selection import get_optimal_k
+from rca_pipeline.losses import info_nce_loss, variational_gib_loss
+from rca_pipeline.model_sta import SelectThenAnalyze
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -235,11 +236,6 @@ def train_sta(
                 logits_p, M_soft_p, _, _ = model(x_pos_aug, edge_index)
                 logits_n, M_soft_n, _, _ = model(x_negative[idx_n], edge_index)
 
-                # Graph-level embeddings from scorer logits (Z_subgraph path)
-                # Replace -inf with 0 for mean-pooling stability
-                z_a = logits_a.clamp(min=-10.0).mean(dim=1)  # [B_h, 1] -> expand
-                z_p = logits_p.clamp(min=-10.0).mean(dim=1)
-                z_n = logits_n.clamp(min=-10.0).mean(dim=1)
                 # Project to embedding space for contrastive loss
                 z_a_full = model.light_encoder(
                     x_anchor[idx_h].view(B_h * num_nodes, num_features, -1)
@@ -434,11 +430,11 @@ if __name__ == "__main__":
                 "Specify --node-names large|small or regenerate."
             )
     elif args.node_names == "large":
-        from simulated_data_large import NODE_NAMES_LARGE
+        from rca_pipeline.simulated_data_large import NODE_NAMES_LARGE
 
         node_names = NODE_NAMES_LARGE
     elif args.node_names == "small":
-        from common import NODE_NAMES
+        from rca_pipeline.common import NODE_NAMES
 
         node_names = NODE_NAMES
     else:

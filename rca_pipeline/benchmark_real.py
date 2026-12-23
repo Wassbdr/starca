@@ -871,7 +871,7 @@ def _run_single_dataset(
         if args.use_mm and args.mm_strict:
             eps = 1e-8
 
-            def _has_signal_on_all(dl: list, attr: str) -> bool:
+            def _has_signal_on_all(dl: list, attr: str, eps: float = eps) -> bool:
                 return bool(dl) and all(
                     hasattr(d, attr)
                     and getattr(d, attr) is not None
@@ -912,7 +912,7 @@ def _run_single_dataset(
         if args.use_mm and args.mm_trace_prior:
             eps = 1e-8
 
-            def _has_any_trace_signal(dl: list) -> bool:
+            def _has_any_trace_signal(dl: list, eps: float = eps) -> bool:
                 return any(
                     hasattr(d, "x_traces")
                     and d.x_traces is not None

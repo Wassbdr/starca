@@ -50,8 +50,8 @@ def extract_log_features(
         return np.zeros(N_LOG_FEATURES, dtype=np.float32)
 
     total = len(log_lines)
-    n_error = sum(1 for l in log_lines if _ERROR_RE.search(l))
-    n_warn = sum(1 for l in log_lines if _WARN_RE.search(l))
+    n_error = sum(1 for line in log_lines if _ERROR_RE.search(line))
+    n_warn = sum(1 for line in log_lines if _WARN_RE.search(line))
 
     # Error burst: max consecutive error lines
     max_burst = 0
@@ -69,9 +69,9 @@ def extract_log_features(
             cleaned = re.sub(r"\d+", "#", line.strip()[:200])
             unique_msgs.add(cleaned)
 
-    has_oom = 1.0 if any(_OOM_RE.search(l) for l in log_lines) else 0.0
-    has_restart = 1.0 if any(_RESTART_RE.search(l) for l in log_lines) else 0.0
-    has_timeout = 1.0 if any(_TIMEOUT_RE.search(l) for l in log_lines) else 0.0
+    has_oom = 1.0 if any(_OOM_RE.search(line) for line in log_lines) else 0.0
+    has_restart = 1.0 if any(_RESTART_RE.search(line) for line in log_lines) else 0.0
+    has_timeout = 1.0 if any(_TIMEOUT_RE.search(line) for line in log_lines) else 0.0
 
     return np.array(
         [

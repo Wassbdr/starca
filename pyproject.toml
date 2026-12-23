@@ -119,9 +119,6 @@ ignore = [
   "B007",   # unused-loop-control-variable
   "F541",   # f-string-missing-placeholders: harmless
   # Below: low-risk findings tracked for a dedicated cleanup PR.
-  "F841",   # unused-variable (mostly leftover assignments from refactors)
-  "B023",   # function-uses-loop-variable (false positives: eps is a local constant)
-  "E741",   # ambiguous-variable-name (single-letter ML conventions: l, I, etc.)
   "B008",   # function-call-in-default-argument
   "E702",   # multiple-statements-on-one-line-semicolon
   "UP031",  # printf-string-formatting

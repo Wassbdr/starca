@@ -85,7 +85,6 @@ def generate_ba_topology(
 
     # Step 2: assign tiers via betweenness centrality
     centrality = nx.betweenness_centrality(G_undirected)
-    degree = dict(G_undirected.degree())
     sorted_by_centrality = sorted(range(N), key=lambda n: centrality[n], reverse=True)
 
     # Tier assignment (cosmetic naming)
