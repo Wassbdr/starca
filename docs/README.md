@@ -2,11 +2,12 @@
 
 - [Rank your own metrics](tutorial.md)
 - [Model card](model_card.md)
+- [Research results](research.md): per-system benchmark, synthetic graphs, private cluster, and what they do not prove
 - [Architecture](architecture.md)
 - [Public data and benchmark setup](rcaeval_data.md)
 - [Frozen paper results](paper_results.md)
 
-Vue d'ensemble scientifique et tables de résultats : [`../README.md`](../README.md).
+Tables de résultats de la recherche : [`research.md`](research.md). Score du modèle installé : [`../README.md`](../README.md).
 
 ## Carte du dépôt
 
