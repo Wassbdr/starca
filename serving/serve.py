@@ -49,7 +49,7 @@ app = FastAPI(
         "Root cause analysis serving for microservice failures. The container logs JSON lines "
         "(LOG_FORMAT=text for plain ones) with the request_id of the x-request-id header."
     ),
-    version="0.4.0",
+    version="0.5.0",
 )
 
 # Custom counters / histograms (in addition to the auto-instrumentation)

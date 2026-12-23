@@ -6,6 +6,8 @@ All notable changes to this project will be documented here. Format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 - `rca rank` says why each service is there: the metric that moved, its level before, its farthest reading after. `reasons` in Python, JSON and the HTTP response.
 - `rca rank --method nsigma|baro`: two rules without training, for comparison. With the default method, a last line says whether Nsigma puts the same service first.
@@ -28,7 +30,7 @@ All notable changes to this project will be documented here. Format follows
 - `make demo` runs the three methods for real. It used to show a stored BARO answer and to leave out that Nsigma finds the service too.
 - GitHub Actions moved to their Node 24 majors (checkout 7, setup-python 7, upload-artifact 7, login-action 4, metadata-action 6).
 - The watcher sends no ntfy push until `NTFY_TOPIC` is set.
-- README: problem statement, Python range, private cluster results with their limits, latency figures corrected from `benchmarks/results.md`.
+- README: starts with what the tool does and how the installed model scores, says where it loses to Nsigma and when to use another tool. The research results moved to `docs/research.md`, with their weak points.
 
 ### Removed
 - `deploy.yml`: no runner could ever pick it up.
