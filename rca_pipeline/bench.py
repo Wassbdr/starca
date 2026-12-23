@@ -261,7 +261,8 @@ def summarize(outputs: list[dict], latest: dict) -> str:
         f"RE1 is scored by {latest['folds']}-fold cross-validation per seed: every (service, fault) pair is "
         "held out once with all its repetitions, so each RE1 case is ranked once per seed by a model that "
         "never saw its pair. RE2 and RE3 are transfer sets ranked by a model fitted on all RE1 cases of the "
-        "same system; nothing is fitted or selected on them. "
+        "same system; nothing is fitted on them. They did inform one choice: the `ratio` variant scored better "
+        "on RE1 and was dropped because it scored worse on RE2 (CHANGELOG.md, 0.4.0). "
         "AC@k is a top-k hit rate; Avg@5 averages AC@1 through AC@5. The ± value is the standard deviation "
         "over seeds. Wrong counts rankings whose first service is not the injected one; timeouts and "
         "failures are counted separately and score as misses.",
@@ -387,7 +388,9 @@ def summarize(outputs: list[dict], latest: dict) -> str:
         for suite in SUITES:
             for system, title in SYSTEMS.items():
 
-                def sta_metrics(run: dict) -> tuple[float, float] | None:
+                def sta_metrics(
+                    run: dict, suite: str = suite, system: str = system
+                ) -> tuple[float, float] | None:
                     by_seed: dict[int, list[dict]] = defaultdict(list)
                     for item in run["cases"]:
                         if (item["method"], item["suite"], item["system"]) == (
