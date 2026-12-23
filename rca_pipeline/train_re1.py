@@ -25,32 +25,50 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        default=list(SEEDS),
+        help="One model per seed (default: the seeds of the shipped file).",
+    )
+    parser.add_argument(
+        "--exclude-system",
+        choices=("ob", "ss", "tt"),
+        help="Leave one system out of training, to measure transfer to an unseen system.",
+    )
     args = parser.parse_args()
+    seeds = tuple(args.seeds)
+    default_output = Path(__file__).with_name("re1.pt").resolve()
+    changed = seeds != SEEDS or args.exclude_system
+    if changed and args.output.resolve() == default_output:
+        parser.error("Write an experimental model elsewhere than over the shipped file.")
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
     cases = [case for case in cases_in(args.data_root) if case.suite == "re1"]
     if len(cases) != 375:
         parser.error("Supply the complete 375-case pinned RE1 release; run rca data --suites re1.")
+    cases = [case for case in cases if case.system != args.exclude_system]
     samples = [prepare(case, *read_window(case, ROWS), "relative") for case in cases]
-    fitted = [fit(samples, seed, EPOCHS, "relative") for seed in SEEDS]
+    fitted = [fit(samples, seed, EPOCHS, "relative") for seed in seeds]
     models = [run.model for run in fitted]
     fingerprint = state_fingerprint(torch.nn.ModuleList(models))
     torch.save(
         {
             "states": [model.state_dict() for model in models],
-            "seeds": list(SEEDS),
+            "seeds": list(seeds),
             # "relative" scaling is a constant, so every seed shares it.
             "mean": fitted[0].mean,
             "scale": fitted[0].scale,
             "hidden_dim": models[0].hidden_dim,
             "k": models[0].k,
             "rows": ROWS,
-            "version": VERSION,
+            "version": f"{VERSION}-experiment" if changed else VERSION,
             "fingerprint": fingerprint,
         },
         args.output,
     )
-    print(f"Wrote {args.output} (RE1, {len(cases)} cases, seeds {SEEDS}, {fingerprint}).")
+    print(f"Wrote {args.output} (RE1, {len(cases)} cases, seeds {seeds}, {fingerprint}).")
 
 
 if __name__ == "__main__":
