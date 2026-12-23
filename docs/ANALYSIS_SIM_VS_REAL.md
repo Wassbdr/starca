@@ -43,7 +43,7 @@ Cela suggère que la structure relationnelle utile n’est pas uniforme selon da
 Nous avons exécuté l’ablation dédiée:
 
 - Script: `rca_pipeline/ablation_temporal_only_real.py`
-- Artefact: `rca_pipeline/validation_runs/ablation_temporal_real.json`
+- Artefact: `rca_pipeline/validation_runs/ablation_temporal_real.json` (never committed)
 - Protocole: 5 seeds, 100 epochs, mêmes splits/seed pour STA et temporal-only.
 
 ### STA vs Temporal-only (Avg@1)

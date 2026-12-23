@@ -44,8 +44,8 @@ rcaeval/
 port_forward.log
 *.log
 
-# Publication-suite run logs (provenance kept in 00_env.json + the JSON artifacts)
-results_transmission/logs_publication_*/*.txt
+# Publication-suite run logs
+results_transmission/logs_publication_*/
 
 # Local environment files
 .env

@@ -15,7 +15,7 @@ All notable changes to this project will be documented here. Format follows
 - `deploy.yml`: no runner could ever pick it up.
 - `HANDOVER.md` (end-of-internship notes) and an internal watch note.
 
-## [0.4.0]
+## [0.4.0] - 2026-12-01
 
 ### Changed
 - `make bench` scores RE1 by 5-fold grouped cross-validation per seed (all 125 cases per system) and ranks RE2 and RE3 with a model fitted on all RE1 cases of the system. The earlier 25-case test split moved AC@1 by 0.04 per case.
@@ -36,7 +36,7 @@ All notable changes to this project will be documented here. Format follows
 ### Fixed
 - Reference environment instructions install `pyarrow`, needed for Parquet input.
 
-## [0.3.0]
+## [0.3.0] - 2026-12-01
 
 - Add `rca rank`, a typed Python API, and a trained RE1 checkpoint for metrics exports.
 - Serve the same model through FastAPI and the default Docker image. Mounted legacy bundles still accept tensor requests.

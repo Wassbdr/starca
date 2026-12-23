@@ -883,7 +883,7 @@ The exact commit corresponding to the results reported in this paper is recorded
 
 **Public datasets.** Results in Tables 3-5 use the RCAEval benchmark, publicly available at https://github.com/phamquiluan/RCAEval. I use the trainticket, sockshop, and online-boutique subsets without modification.
 
-**Private dataset.** The ObservIT cluster results (Table 6) were collected on a private Kubernetes cluster operated for this study. The collection scripts, chaos manifests (`k8s/chaos/sockshop/`), Locust workload (`rca_pipeline/locustfile_sockshop.py`), and topology definitions (`rca_pipeline/topologies.py`) are released; the raw cluster traces are not redistributed.
+**Private dataset.** The ObservIT cluster results (Table 6) were collected on a private Kubernetes cluster. The collection scripts, chaos manifests (`k8s/chaos/sockshop/`), Locust workload (`rca_pipeline/locustfile_sockshop.py`), and topology definitions (`rca_pipeline/topologies.py`) are released; the raw cluster traces are not redistributed.
 
 **Result artifacts.** All numerical results in this paper are reproducible from the JSON artifacts in `results_transmission/`, each verified by SHA-256 in `paper_benchmark.sha256`. The manifest format and verification commands are documented in `docs/COMPARABILITY_MATRIX.md`.
 
@@ -899,7 +899,7 @@ Each results table maps to a single, deterministic command (5 seeds, fixed split
 | 3, 4 (RCAEval metrics) | `paper_benchmark_real.json` | `python -m rca_pipeline.benchmark_real --dataset all --seeds 42,123,7,1337,2025 --epochs 100 --sta-contrastive-warmup 0 --output-json <path>` |
 | 5 (RCAEval MM) | `paper_benchmark_real_mm.json` | append `--use-mm --mm-strict` to the above |
 | 6 (ObservIT) | `paper_benchmark_observit.json`, `paper_benchmark_observit_mm.json` | `python -m rca_pipeline.benchmark_real --dataset observit --observit-topology sock_shop ...` |
-| 7-10 (ablations) | `rca_pipeline/ablation_prepublish.json`, `rca_pipeline/validation_runs/ablation_temporal_real.json` (generated) | `python -m rca_pipeline.benchmark_ablation` |
+| 7-10 (ablations) | `results/regenerated/ablation.json` for tables 7, 9 and 10; the file behind table 8 (`ablation_temporal_real.json`) was never committed | `python -m rca_pipeline.benchmark_ablation` |
 | 11 (ObservIT per-scenario) | derived from `paper_benchmark_observit.json` | `python -m rca_pipeline.analyze_per_scenario --observit results_transmission/paper_benchmark_observit.json --output docs/PER_SCENARIO_BREAKDOWN.md` |
 | 12 (Gray detector synthetic A/B) | `results_transmission/detector_ab_harness.json` | `python -m rca_pipeline.detector_ab_harness --n-trials 500 --seed 42 --boost 3.0 --output-json <path>` |
 | 13 (Gray detector real-cluster A/B) | `results_transmission/gray_detector_real_ab.json` | `python -m rca_pipeline.gray_detector_real_ab --dataset-dir datasets/sockshop_runs --seeds 42,123,7,1337,2025 --epochs 100 --boost 3.0 --output-json <path>` |
