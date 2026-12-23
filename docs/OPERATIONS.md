@@ -79,7 +79,7 @@ docker build -f serving/Dockerfile.watcher -t rca-sta-watcher .
 - Key Prometheus series:
   - `rca_predictions_total{status}` - ok / bad_request / error / unavailable
   - `rca_predict_latency_seconds` - histogram
-  - `rca_model_info{git_commit,created_at,...}` - identifies the served bundle
+  - `rca_model_info{model_version,fingerprint,git_commit,created_at,num_nodes,k}` - identifies the served model; labels that do not apply are empty
   - `rca_watcher_*` - polling loop, alerts, ntfy deliveries
 
 ## 6. Watcher & alerting
