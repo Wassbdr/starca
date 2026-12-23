@@ -1,4 +1,4 @@
-.PHONY: help install dev test coverage lint format audit benchmark-smoke benchmark-paper clean report report-clean figures paper verify-manifest manifest demo scaling showcase data bench bundle
+.PHONY: help install dev test coverage lint format audit benchmark-smoke benchmark-paper clean report report-clean figures paper verify-manifest manifest demo scaling showcase data bench bundle compare
 
 PYTHON ?= python3
 CPU_INDEX ?= https://download.pytorch.org/whl/cpu
@@ -14,6 +14,7 @@ help:
 	@echo "  make test             Run pytest unit tests (rca_pipeline + serving)"
 	@echo "  make data             Download the pinned RCAEval datasets"
 	@echo "  make bench            Compare STA with RCAEval references"
+	@echo "  make compare          Score the packaged model against Nsigma and BARO on RE2 and RE3"
 	@echo "  make bundle           Rebuild the packaged STA checkpoint from RE1"
 	@echo "  make coverage         Run tests with the coverage gate"
 	@echo "  make lint             Run Ruff and mypy"
@@ -49,6 +50,10 @@ bench:
 
 bundle:
 	$(PYTHON) -m rca_pipeline.train_re1 --data-root "$(RCA_CASES)" --output rca_pipeline/re1.pt
+
+compare:
+	$(PYTHON) benchmarks/start_time.py --data "$(RCA_CASES)"
+	$(PYTHON) benchmarks/compare.py --data "$(RCA_CASES)" $(COMPARE_ARGS)
 
 coverage:
 	$(PYTHON) -m pytest --cov --cov-report=term

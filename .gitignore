@@ -152,3 +152,5 @@ benchmarks/*.json
 !benchmarks/ci_subset.json
 !benchmarks/split.json
 !benchmarks/demo_reference.json
+!benchmarks/product.json
+!benchmarks/start_time.json
