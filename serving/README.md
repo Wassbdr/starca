@@ -1,18 +1,48 @@
-# STA RCA Inference Service
+# HTTP service
 
-End-to-end serving of the STA model trained on sock-shop cluster data.
+The service ranks an incident sent as metric series. By default it uses the model packaged with starca: nothing to train, no volume to mount.
 
-## What this directory contains
+```sh
+pip install ".[serve]"                       # from the checkout
+uvicorn serving.serve:app --port 8080
+curl -X POST localhost:8080/predict -H 'content-type: application/json' -d @examples/incident_request.json
+python scripts/demo_predict.py               # a simulated Sock Shop incident
+```
+
+On that simulated incident the packaged model puts the true cause, `carts`, fifth. The research bundle below, trained on data of the same kind, puts it first.
+
+`docker compose up --build` starts the same service with Prometheus.
+
+| Route | Use |
+|---|---|
+| `POST /predict` | Rank the services. `inject_time` is required here: the service does not estimate it. |
+| `GET /info` | Model version, fingerprint, and the request format it expects |
+| `GET /health`, `GET /ready` | Kubernetes probes; `/ready` runs a small ranking |
+| `GET /metrics` | `rca_predictions_total{status}`, `rca_predict_latency_seconds`, `rca_model_info` |
+
+There is no authentication. Do not expose the port beyond a trusted network.
 
 | File | Purpose |
 |---|---|
-| `serve.py` | FastAPI inference service (`/predict`, `/health`, `/ready`, `/info`, `/metrics`) |
-| `requirements.txt` | Runtime Python deps (CPU torch + fastapi stack) |
-| `Dockerfile` | Multi-stage container build |
-| `k8s-deployment.yaml` | Kubernetes Deployment + Service for `rca-sandbox` namespace |
-| `tests/test_serve.py` | Smoke tests for the FastAPI service |
+| `serve.py` | The FastAPI service |
+| `Dockerfile`, `requirements.txt` | Its image |
+| `rca_watcher.py`, `Dockerfile.watcher`, `k8s-watcher.yaml` | The research watcher, see below |
+| `k8s-deployment.yaml` | Deployment and Service of the research bundle |
+| `fetch_bundle.py` | Downloads a bundle from the MLflow registry |
 
-## Train, package, deploy
+## Research bundle (Sock Shop)
+
+Set `MODEL_BUNDLE` to a bundle directory to serve a model trained on one cluster. `/predict` then takes a tensor instead of metric series:
+
+```json
+{"window": [[[...]]], "top_k": 3}
+```
+
+`window` has the shape `[services, metrics, steps]`, with raw values: the service normalizes them. `examples/sockshop_demo/bundle` is a small bundle to try.
+
+**The watcher only works with such a bundle.** It polls Prometheus for the Sock Shop services, sends tensors, and shows `sta_sockshop_v1` as the model name. It does not work with the packaged model.
+
+### Train, package, deploy one
 
 ```bash
 # 1) Optuna HPO on sock-shop windows (~30-60 min on CPU)
@@ -53,33 +83,3 @@ kubectl rollout status deployment/rca-sta-serve -n rca-sandbox
 kubectl port-forward -n rca-sandbox svc/rca-sta-serve 8080:8080 &
 curl http://localhost:8080/info
 ```
-
-## API
-
-`POST /predict`:
-```json
-{
-  "window": [[[...]]],   // shape [N, F, W]  (raw values, the service normalizes)
-  "top_k": 3
-}
-```
-
-Response:
-```json
-{
-  "model_version": "2026-05-21T...Z",
-  "candidates": [
-    {"service": "catalogue-db", "score": 4.17, "rank": 1},
-    {"service": "catalogue",    "score": 2.03, "rank": 2},
-    {"service": "front-end",    "score": 1.85, "rank": 3}
-  ],
-  "latency_ms": 28.3
-}
-```
-
-`GET /info` returns the full bundle metadata.json (training metrics,
-HPO provenance, scaler stats, git commit, etc).
-
-`GET /metrics` exposes Prometheus metrics including custom counters
-`rca_predictions_total{status=ok|error|bad_request}` and the histogram
-`rca_predict_latency_seconds`.

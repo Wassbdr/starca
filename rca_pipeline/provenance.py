@@ -225,7 +225,7 @@ def verify(repo: Path, manifest_path: str = MANIFEST) -> int:
     return 1 if failures else 0
 
 
-def main(argv=None) -> int:
+def main(argv: List[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", choices=["build", "verify"])
     ap.add_argument("--repo-root", default=".")

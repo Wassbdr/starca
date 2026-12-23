@@ -89,7 +89,24 @@ exclude = ["rca_pipeline.tests", "rca_pipeline.tests.*"]
 rca_pipeline = ["re1.pt", "py.typed"]
 
 [tool.mypy]
-files = ["rca_pipeline/cli.py", "rca_pipeline/ranking.py", "rca_pipeline/timeline.py", "rca_pipeline/checks.py", "rca_pipeline/train_re1.py", "rca_pipeline/data.py"]
+files = [
+  "rca_pipeline/cli.py",
+  "rca_pipeline/ranking.py",
+  "rca_pipeline/timeline.py",
+  "rca_pipeline/checks.py",
+  "rca_pipeline/prom_export.py",
+  "rca_pipeline/data.py",
+  "rca_pipeline/train_re1.py",
+  "rca_pipeline/bench_data.py",
+  "rca_pipeline/bench_sta.py",
+  "rca_pipeline/provenance.py",
+  "serving/serve.py",
+  "serving/logging_config.py",
+  "benchmarks/compare.py",
+  "benchmarks/start_time.py",
+  "scripts/demo_predict.py",
+]
+explicit_package_bases = true
 follow_imports = "silent"
 ignore_missing_imports = true
 check_untyped_defs = true
