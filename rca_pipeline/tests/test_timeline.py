@@ -6,6 +6,7 @@ import pytest
 
 from rca_pipeline import RankingWarning, estimate_start, rank
 from rca_pipeline.cli import main
+from rca_pipeline.ranking import Candidate, Ranker
 from rca_pipeline.timeline import parse_start
 
 BASE = 1700000000
@@ -46,16 +47,60 @@ def test_bad_starts_say_what_to_give():
 
 
 def test_missing_start_is_estimated_and_said():
-    with pytest.warns(RankingWarning, match="estimated at 1700000060 .*pass --start to set it"):
+    with pytest.warns(
+        RankingWarning,
+        match="estimated at 1700000060 .*pass --start to set it. This estimate is often wrong",
+    ):
         estimated = rank(incident())
     assert estimated == rank(incident(), inject_time=BASE + 60)
 
 
-def test_far_start_warns_and_is_still_used(recwarn):
-    rank(incident(), inject_time=BASE + 61)
+def test_a_given_start_is_used_without_a_warning(recwarn):
+    rank(incident(rows=200, onset=150), inject_time=BASE + 60)
     assert not [w for w in recwarn if w.category is RankingWarning]
-    with pytest.warns(RankingWarning, match="far from the start given"):
-        rank(incident(rows=200, onset=150), inject_time=BASE + 60)
+
+
+@pytest.mark.parametrize("scale", [1, 1000])
+def test_shifted_leaders_move_the_start_by_60_seconds(scale, monkeypatch):
+    seen = []
+
+    def fake(self, frame, *, inject_time, top_k):
+        seen.append(inject_time)
+        return [Candidate(f"svc{len(seen)}", 0.0, 1)]
+
+    monkeypatch.setattr(Ranker, "rank", fake)
+    frame = incident(scale, rows=200)
+    ranker = Ranker.__new__(Ranker)
+    assert ranker.shifted_leaders(frame, (BASE + 100) * scale) == {-60: "svc1", 60: "svc2"}
+    assert seen == [(BASE + 40) * scale, (BASE + 160) * scale]
+    # 5 samples would be left before an earlier start: only the later one is tried.
+    assert list(ranker.shifted_leaders(frame, (BASE + 65) * scale)) == [60]
+    assert ranker.shifted_leaders(frame.assign(time=np.arange(200)), 100) == {}
+
+
+@pytest.mark.parametrize("json_output", [False, True])
+def test_cli_says_when_the_start_time_matters(json_output, tmp_path, capsys, monkeypatch):
+    path = tmp_path / "export.csv"
+    incident().to_csv(path, index=False)
+    option = ["--json"] if json_output else []
+    monkeypatch.setattr(sys, "argv", ["rca", "rank", str(path), "--start", str(BASE + 60), *option])
+    first = rank(incident(), inject_time=BASE + 60)[0].service
+    for leaders, line in (
+        ({-60: first, 60: first}, None),
+        ({-60: "other", 60: first}, "start time matters: 60 s earlier puts other first\n"),
+        (
+            {-60: "a", 60: "b"},
+            "start time matters: 60 s earlier puts a first, 60 s later puts b first\n",
+        ),
+    ):
+        monkeypatch.setattr(Ranker, "shifted_leaders", lambda *args, found=leaders: found)
+        main()
+        captured = capsys.readouterr()
+        text = captured.err if json_output else captured.out
+        if line is None:
+            assert "start time matters" not in captured.out + captured.err
+        else:
+            assert text.endswith(line)
 
 
 def test_cli_start_is_the_other_name(tmp_path, capsys, monkeypatch):

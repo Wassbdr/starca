@@ -32,15 +32,21 @@ from rca_pipeline.bench_data import (
     service_name,
 )
 from rca_pipeline.bench_sta import METRICS, FittedSTA, Incident, incident_logits, prepare
-from rca_pipeline.checks import warn_about_export
+from rca_pipeline.checks import MIN_SAMPLES, warn_about_export
 from rca_pipeline.common import state_fingerprint
 from rca_pipeline.model_sta import SelectThenAnalyze
-from rca_pipeline.timeline import numeric_columns, resolve_start, with_epoch_times
+from rca_pipeline.timeline import (
+    numeric_columns,
+    resolve_start,
+    seconds_per_unit,
+    with_epoch_times,
+)
 
 DEFAULT_BUNDLE = Path(__file__).with_name("re1.pt")
 STAT_WEIGHT = 0.5
 MAX_REASONS = 3
 METHODS = ("sta", "nsigma", "baro")
+START_SHIFT_SECONDS = 60
 
 
 @dataclass(frozen=True)
@@ -222,6 +228,25 @@ class Ranker:
             Candidate(service, score, place, _reasons(deviations, service))
             for place, (service, score) in enumerate(list(scores.items())[:top_k], 1)
         ]
+
+    def shifted_leaders(self, frame: pd.DataFrame, cut: float) -> dict[int, str]:
+        """The service sta puts first with the start 60 s earlier (-60) and later (60).
+
+        A side is left out when it would keep fewer than MIN_SAMPLES samples before or
+        from the moved start. Nothing is returned when the time column is not in Unix
+        seconds or milliseconds, since 60 s then has no known length.
+        """
+        times = pd.to_numeric(frame["time"]).to_numpy(dtype=np.float64)
+        unit = seconds_per_unit(times)
+        if unit is None:
+            return {}
+        leaders = {}
+        for seconds in (-START_SHIFT_SECONDS, START_SHIFT_SECONDS):
+            moved = cut + seconds / unit
+            before = int((times < moved).sum())
+            if min(before, len(times) - before) >= MIN_SAMPLES:
+                leaders[seconds] = self.rank(frame, inject_time=moved, top_k=1)[0].service
+        return leaders
 
     def _sta_scores(
         self, window: pd.DataFrame, cut: float, deviations: dict[str, Reason]

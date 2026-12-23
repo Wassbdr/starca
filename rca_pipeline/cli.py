@@ -44,6 +44,18 @@ def _agreement(first: str, frame: pd.DataFrame, cut: float) -> str:
     return "nsigma agrees" if other == first else f"nsigma puts {other} first: check both"
 
 
+def _start_matters(first: str, frame: pd.DataFrame, cut: float) -> str | None:
+    """Say which service sta puts first if the start moves by 60 s, when it changes."""
+    from rca_pipeline.ranking import _default_ranker
+
+    changed = [
+        f"{abs(seconds)} s {'earlier' if seconds < 0 else 'later'} puts {service} first"
+        for seconds, service in _default_ranker().shifted_leaders(frame, cut).items()
+        if service != first
+    ]
+    return f"start time matters: {', '.join(changed)}" if changed else None
+
+
 def _read_stdin() -> pd.DataFrame:
     from rca_pipeline.ranking import read_export
 
@@ -154,7 +166,10 @@ def main() -> None:
         )
     except (OSError, TypeError, ValueError, ImportError) as exc:
         rank_parser.exit(2, f"rca rank: {exc}\n")
-    note = _agreement(candidates[0].service, frame, cut) if args.method == "sta" else None
+    notes = []
+    if args.method == "sta":
+        first = candidates[0].service
+        notes = [_agreement(first, frame, cut), _start_matters(first, frame, cut)]
     if args.json:
         print(json.dumps([asdict(candidate) for candidate in candidates], allow_nan=False))
     else:
@@ -164,7 +179,7 @@ def main() -> None:
                 f"{candidate.rank:>4}  {candidate.service}  {candidate.score:.4f}  "
                 f"{_why(candidate)}"
             )
-    if note:
+    for note in filter(None, notes):
         # Standard error keeps the JSON output a plain list.
         print(note, file=sys.stderr if args.json else sys.stdout)
 
