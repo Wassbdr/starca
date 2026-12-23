@@ -4,6 +4,7 @@ Single source of truth for node names, indices, and dataset splitting.
 """
 
 import hashlib
+import logging
 import os
 import random
 import sys
@@ -12,6 +13,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import torch
 from torch_geometric.data import Data
+
+logger = logging.getLogger(__name__)
 
 # Default 5-node K8S topology (used by legacy scripts: train.py, benchmark.py)
 NODE_NAMES = ["frontend", "auth", "backend", "cache", "database"]
@@ -248,4 +251,53 @@ def stratified_split_shuffle(
         train_data.extend(items[:s])
         test_data.extend(items[s:])
 
+    return train_data, test_data
+
+
+def split_by_run(
+    dataset: List[Data],
+    train_ratio: float = 0.8,
+    name_to_idx: Optional[Dict[str, int]] = None,
+    seed: int = 42,
+) -> Tuple[List[Data], List[Data]]:
+    """
+    Split whole fault runs, so that no run has windows on both sides.
+
+    Sliding windows of one run overlap: a split by window tests a model on readings
+    it was trained on. A run is a stretch of samples without a gap of more than 15 s
+    (``run``, set by GraphBuilder.create_sliding_windows). Runs are stratified by
+    their most frequent root cause. A root cause seen in a single run stays in
+    training, with a warning, since it cannot be tested on an unseen run.
+    """
+    runs: Dict[int, List[Data]] = {}
+    for d in dataset:
+        if getattr(d, "run", None) is None:
+            raise ValueError("Every window needs a `run`: build them with create_sliding_windows.")
+        cause = d.root_cause[0] if getattr(d, "root_cause", None) else ""
+        if cause and name_to_idx is not None and cause not in name_to_idx:
+            continue
+        runs.setdefault(int(d.run), []).append(d)
+
+    by_cause: Dict[str, List[int]] = {}
+    for run, windows in sorted(runs.items()):
+        causes = [d.root_cause[0] for d in windows if getattr(d, "root_cause", None)]
+        cause = max(sorted(set(causes)), key=causes.count) if causes else ""
+        by_cause.setdefault(cause, []).append(run)
+
+    rng = random.Random(seed)
+    train_data: List[Data] = []
+    test_data: List[Data] = []
+    for cause, members in sorted(by_cause.items()):
+        rng.shuffle(members)
+        if len(members) == 1:
+            logger.warning("Root cause %r has a single run: it is not tested.", cause)
+            cut = 1
+        else:
+            cut = max(1, min(int(len(members) * train_ratio), len(members) - 1))
+        for run in members[:cut]:
+            train_data.extend(runs[run])
+        for run in members[cut:]:
+            test_data.extend(runs[run])
+    if not test_data:
+        raise ValueError("Supply at least two runs of one root cause to split by run.")
     return train_data, test_data

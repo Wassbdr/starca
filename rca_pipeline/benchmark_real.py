@@ -23,6 +23,7 @@ from rca_pipeline.common import (
     runtime_env_info,
     set_all_seeds,
     set_torch_deterministic,
+    split_by_run,
     stratified_split_shuffle,
 )
 from rca_pipeline.drift_detector import make_k8s_drift_detector
@@ -55,6 +56,8 @@ def _clone_pyg_data(d):
         out.y = d.y.clone()
     if hasattr(d, "root_cause"):
         out.root_cause = list(d.root_cause)
+    if hasattr(d, "run"):
+        out.run = d.run
     for attr in ("x_logs", "x_traces"):
         if hasattr(d, attr) and getattr(d, attr) is not None:
             setattr(out, attr, getattr(d, attr).clone())
@@ -815,8 +818,22 @@ def _run_single_dataset(
     mm_skipped_seeds: List[int] = []
     mm_executed_seeds = 0
     scaler_stats: Optional[Dict[str, object]] = None
+
+    def split(windows: list, seed: int) -> tuple:
+        if getattr(args, "split", "window") == "run":
+            return split_by_run(windows, train_ratio=0.8, name_to_idx=name_to_idx, seed=seed)
+        return stratified_split_shuffle(
+            windows,
+            train_ratio=0.8,
+            name_to_idx=name_to_idx,
+            seed=seed,
+            keep_at_least_one_in_test=True,
+        )
+
     split_trace: Dict[str, object] = {
-        "type": "stratified_split_shuffle",
+        "type": "split_by_run"
+        if getattr(args, "split", "window") == "run"
+        else "stratified_split_shuffle",
         "mode": "varying_split_by_run_seed",
         "seed_source": "run_seed",
         "train_ratio": 0.8,
@@ -831,13 +848,7 @@ def _run_single_dataset(
         else:
             base = data_list
         # Unified stratified split with shuffle (order-independent).
-        train_data, test_data = stratified_split_shuffle(
-            base,
-            train_ratio=0.8,
-            name_to_idx=name_to_idx,
-            seed=seed,
-            keep_at_least_one_in_test=True,
-        )
+        train_data, test_data = split(base, seed)
         _warn_split_quality(train_data, test_data, name_to_idx, seed)
 
         if normalize_train_test:
@@ -852,13 +863,7 @@ def _run_single_dataset(
         elif bool(getattr(args, "normalize", False)):
             # Optional, consistent train-only normalization for RCAEval as well.
             base_cloned = [_clone_pyg_data(d) for d in base]
-            train_data, test_data = stratified_split_shuffle(
-                base_cloned,
-                train_ratio=0.8,
-                name_to_idx=name_to_idx,
-                seed=seed,
-                keep_at_least_one_in_test=True,
-            )
+            train_data, test_data = split(base_cloned, seed)
             scaler = GraphBuilder.fit_scaler(train_data)
             train_data = GraphBuilder.apply_scaler(train_data, scaler)
             test_data = GraphBuilder.apply_scaler(test_data, scaler)
@@ -1411,6 +1416,13 @@ def main():
         type=str,
         default=None,
         help="Fichier CSV ou répertoire dataset_*.csv (labo K8s observ-it). Ignore --dataset / RCAEval.",
+    )
+    parser.add_argument(
+        "--split",
+        choices=("window", "run"),
+        default="window",
+        help="With --observit-csv: split windows at random (the published figures, optimistic "
+        "because windows overlap) or whole fault runs.",
     )
     parser.add_argument(
         "--observit-window",

@@ -214,6 +214,8 @@ class GraphBuilder:
                 permuted_window_x = window_x.permute(1, 2, 0)
 
                 window_data = Data(x=permuted_window_x, edge_index=self.edge_index)
+                # Windows of one chunk overlap: split_by_run keeps them on one side.
+                window_data.run = chunk_idx
 
                 # Inherit labels from the last snapshot
                 last_snap = chunk[i + window_size - 1]

@@ -94,6 +94,7 @@ class BenchmarkRealConfig(_YamlConfig):
     normalize: Optional[bool] = False
     deterministic: Optional[bool] = False
     observit_csv: Optional[str] = None
+    split: Optional[str] = "window"
     observit_window: Optional[int] = 12
     observit_topology: Optional[str] = "custom_app"
     include_late_gib: Optional[bool] = False
