@@ -93,6 +93,11 @@ jobs:
           make bench PYTHON=python BENCH_ARGS="--data-root $RUNNER_TEMP/rcaeval/hf --output $RUNNER_TEMP/bench --systems ob --seeds 7 --skip-references"
           python -m rca_pipeline.bench_check "$RUNNER_TEMP/bench/prior.json" benchmarks/ci_subset.json
 
+      - name: Score the packaged model and compare with the published ranks
+        run: |
+          pip install fse-baro==0.2.2 -c requirements/constraints-cpu.txt
+          python benchmarks/compare.py --data "$RUNNER_TEMP/rcaeval/hf" --cases 're[23]ob_*' --check
+
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
