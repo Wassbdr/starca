@@ -6,7 +6,26 @@ All notable changes to this project will be documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- `rca rank` says why each service is there: the metric that moved, its level before, its farthest reading after. `reasons` in Python, JSON and the HTTP response.
+- `rca rank --method nsigma|baro`: two rules without training, for comparison. With the default method, a last line says whether Nsigma puts the same service first.
+- `--start` takes a date, and is estimated when missing. The estimate is often wrong, and the message says how often.
+- A line says when a start 60 s earlier or later would change the first service.
+- Warnings on exports whose ranking should not be trusted: service names cut in two, missing values, too few samples, nothing that moves.
+- `rca export`: Prometheus to CSV, with authentication and errors that say what to do.
+- `rca --version`, CSV on standard input, help for every option.
+- `make compare`: scores the packaged model itself against Nsigma and BARO on 360 public incidents.
+- `train_re1` takes `--seeds` and `--exclude-system`. `benchmark_real` takes `--split run`, which keeps overlapping windows of one fault run on one side.
+
+### Fixed
+- `rca` did not start on Python 3.9.
+- `train.py` and `train_sta.py` failed under `python -m`, and one helper hid its failed import.
+- The benchmark report said nothing was selected on RE2 and RE3. The `ratio` variant was dropped for its result on RE2.
+- The JSON logs, the Evidently drift engine and `scripts/demo_predict.py` now do what the docs say.
+
 ### Changed
+- **The packaged model.** The single-seed checkpoint was a favourable draw that `make bundle` could not rebuild. It is replaced by the average of five models plus a statistical score.
+- `make demo` runs the three methods for real. It used to show a stored BARO answer and to leave out that Nsigma finds the service too.
 - GitHub Actions moved to their Node 24 majors (checkout 7, setup-python 7, upload-artifact 7, login-action 4, metadata-action 6).
 - The watcher sends no ntfy push until `NTFY_TOPIC` is set.
 - README: problem statement, Python range, private cluster results with their limits, latency figures corrected from `benchmarks/results.md`.
@@ -14,6 +33,7 @@ All notable changes to this project will be documented here. Format follows
 ### Removed
 - `deploy.yml`: no runner could ever pick it up.
 - `HANDOVER.md` (end-of-internship notes) and an internal watch note.
+- Eight modules that nothing used, a second manifest writer and old run logs.
 
 ## [0.4.0] - 2026-12-01
 
