@@ -4,12 +4,19 @@ Covers the Evidently-free path so the job is testable in CI without the
 [monitoring] extra.
 """
 
-import numpy as np
+import logging
+import sys
 
+import numpy as np
+import pandas as pd
+import pytest
+
+from rca_pipeline.monitoring import drift_job
 from rca_pipeline.monitoring.drift_job import (
     _fetch_current,
     _flatten_windows,
     _psi,
+    evidently_drift,
     fallback_drift,
 )
 
@@ -94,3 +101,32 @@ def test_fetch_current_skips_empty_slices(monkeypatch):
         "http://prom", "sock-shop", lookback_hours=1, sub_window_minutes=20
     )  # 3 slices, first empty
     assert current.shape == (2 * N, F)  # only the 2 non-empty slices
+
+
+def _shifted():
+    rng = np.random.default_rng(0)
+    reference, current = rng.normal(size=(500, 6)), rng.normal(size=(500, 6))
+    current[:, 2] += 4
+    return reference, current
+
+
+def test_evidently_engine_when_installed():
+    pytest.importorskip("evidently.metric_preset")
+    result = evidently_drift(*_shifted())
+    assert (result["method"], result["n_drifted"], result["n_features"]) == ("evidently", 1, 6)
+
+
+@pytest.mark.parametrize("usable", [False, True])
+def test_run_logs_the_engine_used(monkeypatch, caplog, usable):
+    reference, current = _shifted()
+    if usable:
+        pytest.importorskip("evidently.metric_preset")
+    else:
+        monkeypatch.setitem(sys.modules, "evidently.metric_preset", None)
+    monkeypatch.setattr(pd, "read_parquet", lambda path: pd.DataFrame(reference))
+    monkeypatch.setattr(drift_job, "_fetch_current", lambda *a: current)
+    with caplog.at_level(logging.INFO):
+        drift_job.run("reference.parquet", 1, None, "http://prom", "sock-shop")
+    engine = "Evidently" if usable else "built-in PSI fallback"
+    assert f"Drift engine used: {engine}" in caplog.text
+    assert usable or "evidently below 0.7" in caplog.text

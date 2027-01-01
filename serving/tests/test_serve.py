@@ -1,6 +1,7 @@
 """API contract tests for the STA inference service (serving/serve.py)."""
 
 import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -132,3 +133,76 @@ def test_default_model_ranks_metrics(serve_module, monkeypatch):
         result = client.post("/predict", json={**payload, "inject_time": 4})
         assert result.status_code == 400
         assert "Supply samples before and at or after" in result.json()["detail"]
+
+
+def test_predict_metrics_returns_every_reason(serve_module, monkeypatch):
+    monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
+    monkeypatch.setattr(serve_module, "_BUNDLE", None)
+    monkeypatch.setattr(serve_module, "_RANKER", None)
+    metrics = {
+        "time": [0, 1, 2, 3],
+        "cart_cpu": [1, 3, 9, 9],
+        "cart_mem": [5, 7, 2, 2],
+        "orders_cpu": [1, 2, 1, 2],
+    }
+    with TestClient(serve_module.app) as client:
+        body = client.post("/predict", json={"metrics": metrics, "inject_time": 2}).json()
+    cart = next(c for c in body["candidates"] if c["service"] == "cart")
+    assert cart["reasons"] == []  # constant after the start
+    metrics["cart_cpu"] = [1, 3, 9, 10]
+    metrics["cart_mem"] = [5, 7, 2, 3]
+    with TestClient(serve_module.app) as client:
+        body = client.post("/predict", json={"metrics": metrics, "inject_time": 2}).json()
+    cart = next(c for c in body["candidates"] if c["service"] == "cart")
+    assert cart["reasons"] == [
+        {
+            "metric": "cpu",
+            "before": 2.0,
+            "after": 9.5,
+            "deviation": 8.0,
+            "direction": "up",
+            "peak": 10.0,
+        },
+        {
+            "metric": "mem",
+            "before": 6.0,
+            "after": 2.5,
+            "deviation": -4.0,
+            "direction": "down",
+            "peak": 2.0,
+        },
+    ]
+
+
+def test_predict_metrics_keeps_order_and_ranks(serve_module, monkeypatch):
+    monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
+    monkeypatch.setattr(serve_module, "_BUNDLE", None)
+    monkeypatch.setattr(serve_module, "_RANKER", None)
+    metrics = {
+        "time": list(range(20)),
+        "cart_cpu": [1, 2] * 5 + [40] * 9 + [41],
+        "orders_cpu": [1, 2] * 5 + [3] * 9 + [2],
+        "users_cpu": [1, 2] * 10,
+    }
+    with TestClient(serve_module.app) as client:
+        body = client.post("/predict", json={"metrics": metrics, "inject_time": 10}).json()
+    expected = Ranker().rank(pd.DataFrame(metrics), inject_time=10)
+    got = body["candidates"]
+    assert [(c["service"], c["rank"]) for c in got] == [(c.service, c.rank) for c in expected]
+    assert [c["rank"] for c in got] == [1, 2, 3]
+    assert [c["score"] for c in got] == pytest.approx([c.score for c in expected])
+    assert [c["score"] for c in got] == sorted((c["score"] for c in got), reverse=True)
+    assert got[0]["service"] == "cart"
+    assert got[0]["reasons"][0]["metric"] == "cpu"
+    assert got[0]["reasons"][0]["direction"] == "up"
+
+
+def test_metrics_name_the_packaged_model(serve_module, monkeypatch):
+    monkeypatch.setattr(serve_module, "BUNDLE_PATH", None)
+    monkeypatch.setattr(serve_module, "_BUNDLE", None)
+    monkeypatch.setattr(serve_module, "_RANKER", None)
+    with TestClient(serve_module.app) as client:
+        text = client.get("/metrics").text
+    # The registry is shared by the whole process, so other models may be listed too.
+    (line,) = [line for line in text.splitlines() if 'model_version="re1-ensemble5-v2"' in line]
+    assert line.startswith("rca_model_info{") and line.endswith(" 1.0")

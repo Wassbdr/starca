@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ##############################################
 # Génère un CSV RCA via Chaos-Mesh + Locust + Prometheus
-# Cible: sock-shop sur observit-cluster1.
+# Cible: sock-shop sur rca-lab.
 #
 # Prometheus: monitoring-metrics/prometheus-server (svc port 80 -> pod 9090)
 #   (le svc cattle-monitoring-system/rancher-monitoring-prometheus-nodeport n'a pas d'endpoints)

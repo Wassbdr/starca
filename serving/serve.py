@@ -10,6 +10,10 @@ Loads the packaged RE1 model at startup and exposes a small REST API:
     GET  /metrics     Prometheus metrics (via prometheus-fastapi-instrumentator)
 
 Set MODEL_BUNDLE to a legacy bundle directory to use the tensor request format.
+
+The container image and compose log one JSON object per line; request lines carry
+`request_id`, taken from the `x-request-id` header or generated and returned in it.
+Set LOG_FORMAT=text for plain lines, which is the default outside containers.
 """
 
 from __future__ import annotations
@@ -18,11 +22,13 @@ import logging
 import os
 import time
 import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict
 from typing import List, Optional, Union
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from prometheus_client import Counter, Gauge, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
@@ -39,8 +45,11 @@ DEFAULT_TOP_K = int(os.environ.get("DEFAULT_TOP_K", "3"))
 
 app = FastAPI(
     title="STA RCA Inference",
-    description="Root cause analysis serving for microservice failures.",
-    version="1.0.0",
+    description=(
+        "Root cause analysis serving for microservice failures. The container logs JSON lines "
+        "(LOG_FORMAT=text for plain ones) with the request_id of the x-request-id header."
+    ),
+    version="0.5.0",
 )
 
 # Custom counters / histograms (in addition to the auto-instrumentation)
@@ -58,7 +67,8 @@ PREDICT_LATENCY = Histogram(
 MODEL_INFO = Gauge(
     "rca_model_info",
     "Static info about the loaded model bundle (value is always 1).",
-    ["git_commit", "created_at", "num_nodes", "k"],
+    # Labels that do not apply to the loaded model stay empty, which Prometheus drops.
+    ["model_version", "fingerprint", "git_commit", "created_at", "num_nodes", "k"],
 )
 
 Instrumentator().instrument(app).expose(app)
@@ -68,7 +78,9 @@ _RANKER: Optional[Ranker] = None
 
 
 @app.middleware("http")
-async def request_id_middleware(request: Request, call_next):
+async def request_id_middleware(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
     t0 = time.time()
     response = await call_next(request)
@@ -91,6 +103,14 @@ def _load() -> None:
     global _BUNDLE, _RANKER
     if not BUNDLE_PATH:
         _RANKER = Ranker()
+        MODEL_INFO.labels(
+            model_version=_RANKER.version,
+            fingerprint=_RANKER.fingerprint[:12],
+            git_commit="",
+            created_at="",
+            num_nodes="",
+            k="",
+        ).set(1)
         logger.info("Loaded %s", _RANKER.version)
         return
     if not os.path.isdir(BUNDLE_PATH):
@@ -101,6 +121,8 @@ def _load() -> None:
     cfg = _BUNDLE.metadata["config"]
     card = _BUNDLE.metadata.get("model_card", {})
     MODEL_INFO.labels(
+        model_version=card.get("created_at_utc", "unknown"),
+        fingerprint="",
         git_commit=(card.get("git_commit") or "unknown")[:12],
         created_at=card.get("created_at_utc", "unknown"),
         num_nodes=str(cfg["num_nodes"]),
@@ -154,10 +176,21 @@ class MetricsRequest(BaseModel):
     top_k: int = Field(DEFAULT_TOP_K, ge=1, le=50)
 
 
+class PredictedReason(BaseModel):
+    metric: str
+    before: float
+    after: float
+    deviation: Optional[float]  # null: the metric was flat before the start
+    direction: str
+    peak: float
+
+
 class PredictedCandidate(BaseModel):
     service: str
     score: float
     rank: int
+    # Empty for the legacy tensor request, which carries no readings to explain.
+    reasons: List[PredictedReason] = Field(default_factory=list)
 
 
 class PredictResponse(BaseModel):
@@ -175,14 +208,14 @@ class PredictResponse(BaseModel):
 
 
 @app.get("/health")
-def health():
+def health() -> dict:
     if _BUNDLE is None and _RANKER is None:
         raise HTTPException(status_code=503, detail="Bundle not loaded")
     return {"status": "ok", "bundle": BUNDLE_PATH or str(DEFAULT_BUNDLE)}
 
 
 @app.get("/ready")
-def ready():
+def ready() -> dict:
     if _RANKER is not None:
         try:
             _RANKER.rank(pd.DataFrame({"time": [0, 1], "smoke_cpu": [0, 1]}), inject_time=1)
@@ -201,10 +234,11 @@ def ready():
 
 
 @app.get("/info")
-def info():
+def info() -> dict:
     if _RANKER is not None:
         return {
             "model_version": _RANKER.version,
+            "fingerprint": _RANKER.fingerprint,
             "request": "metrics",
             "rows_per_side": _RANKER.rows,
         }
@@ -214,7 +248,7 @@ def info():
 
 
 @app.post("/predict", response_model=PredictResponse)
-def predict_endpoint(req: Union[PredictRequest, MetricsRequest]):
+def predict_endpoint(req: Union[PredictRequest, MetricsRequest]) -> PredictResponse:
     if _BUNDLE is None and _RANKER is None:
         PREDICT_COUNTER.labels(status="unavailable").inc()
         raise HTTPException(status_code=503, detail="Bundle not loaded")
@@ -290,8 +324,6 @@ def _predict_metrics(req: MetricsRequest, ranker: Ranker) -> PredictResponse:
     PREDICT_COUNTER.labels(status="ok").inc()
     return PredictResponse(
         model_version=ranker.version,
-        candidates=[
-            PredictedCandidate(service=c.service, score=c.score, rank=c.rank) for c in ranked
-        ],
+        candidates=[PredictedCandidate(**asdict(c)) for c in ranked],
         latency_ms=elapsed * 1000.0,
     )

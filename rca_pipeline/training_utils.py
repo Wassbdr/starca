@@ -117,8 +117,8 @@ class TwoPhaseTrainer:
         Phase 1: Contrastive warmup with mask-weighted InfoNCE + variational GIB.
         Returns final loss value.
         """
-        from augment import augment_positive
-        from losses import info_nce_loss, variational_gib_loss
+        from rca_pipeline.augment import augment_positive
+        from rca_pipeline.losses import info_nce_loss, variational_gib_loss
 
         optimizer = optim.AdamW(self.model.parameters(), lr=self.lr, weight_decay=self.weight_decay)
         target_rate = k / num_nodes
@@ -189,7 +189,7 @@ class TwoPhaseTrainer:
         """
         Phase 2: Supervised with k-annealing and optional early stopping.
         """
-        from losses import variational_gib_loss
+        from rca_pipeline.losses import variational_gib_loss
 
         N = x_train.size(1)
         if k_warm is None:

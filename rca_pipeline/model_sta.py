@@ -431,7 +431,6 @@ def extract_subgraph_vectorized(
     """
     B = x_masked.size(0)
     N = num_nodes
-    k = top_k_indices.size(1)
     device = x_masked.device
 
     # Flatten: [B*N, F, W]

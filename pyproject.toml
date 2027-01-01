@@ -1,6 +1,6 @@
 [project]
 name = "starca"
-version = "0.4.0"
+version = "0.5.0"
 description = "Root-cause ranking for microservice incidents from metrics exports."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -47,6 +47,7 @@ dev = [
   "ruff>=0.6.0",
   "mypy>=1.11,<2",
   "pandas-stubs<3",
+  "types-requests",
   "pre-commit>=3.7",
   # TestClient transport for serving tests
   "httpx>=0.27.0",
@@ -65,9 +66,9 @@ tracking = [
   "mlflow>=2.15.0",
 ]
 # Batch data-drift monitoring (Evidently). The drift job degrades to a
-# built-in PSI fallback when evidently is absent.
+# built-in PSI fallback when evidently is absent. 0.7 replaced the API it uses.
 monitoring = [
-  "evidently>=0.4.0",
+  "evidently>=0.4.0,<0.7",
   "pyarrow>=14,<18",
 ]
 # Inference serving (REST API + Prometheus metrics)
@@ -89,7 +90,24 @@ exclude = ["rca_pipeline.tests", "rca_pipeline.tests.*"]
 rca_pipeline = ["re1.pt", "py.typed"]
 
 [tool.mypy]
-files = ["rca_pipeline/cli.py", "rca_pipeline/ranking.py", "rca_pipeline/train_re1.py", "rca_pipeline/data.py"]
+files = [
+  "rca_pipeline/cli.py",
+  "rca_pipeline/ranking.py",
+  "rca_pipeline/timeline.py",
+  "rca_pipeline/checks.py",
+  "rca_pipeline/prom_export.py",
+  "rca_pipeline/data.py",
+  "rca_pipeline/train_re1.py",
+  "rca_pipeline/bench_data.py",
+  "rca_pipeline/bench_sta.py",
+  "rca_pipeline/provenance.py",
+  "serving/serve.py",
+  "serving/logging_config.py",
+  "benchmarks/compare.py",
+  "benchmarks/start_time.py",
+  "scripts/demo_predict.py",
+]
+explicit_package_bases = true
 follow_imports = "silent"
 ignore_missing_imports = true
 check_untyped_defs = true
@@ -119,9 +137,6 @@ ignore = [
   "B007",   # unused-loop-control-variable
   "F541",   # f-string-missing-placeholders: harmless
   # Below: low-risk findings tracked for a dedicated cleanup PR.
-  "F841",   # unused-variable (mostly leftover assignments from refactors)
-  "B023",   # function-uses-loop-variable (false positives: eps is a local constant)
-  "E741",   # ambiguous-variable-name (single-letter ML conventions: l, I, etc.)
   "B008",   # function-call-in-default-argument
   "E702",   # multiple-statements-on-one-line-semicolon
   "UP031",  # printf-string-formatting
@@ -153,5 +168,5 @@ omit = [
 precision = 1
 show_missing = false
 skip_covered = false
-# Ratchet: baseline 18.2% (2026-06) minus a small margin. Raise as tests grow.
-fail_under = 16
+# Ratchet: just under the measured 32.8% (2026-12). Raise as tests grow.
+fail_under = 32

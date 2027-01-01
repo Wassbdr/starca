@@ -7,8 +7,8 @@ authors:
     given-names: Wassim
     email: wassim.badraoui@epita.fr
     affiliation: EPITA
-date-released: 2026-04-27
-version: "0.1.0"
+date-released: 2026-12-23
+version: "0.5.0"
 license: MIT
 keywords:
   - root-cause-analysis
@@ -18,11 +18,3 @@ keywords:
   - graph-information-bottleneck
   - spatio-temporal
 repository-code: "https://github.com/Wassbdr/starca"
-preferred-citation:
-  type: article
-  authors:
-    - family-names: Badraoui
-      given-names: Wassim
-  title: "STA: A Select-Then-Analyze Framework for Scalable Root Cause Analysis in Microservice Architectures"
-  year: 2026
-  notes: "Preprint. Replace with arXiv ID once available."

@@ -7,7 +7,7 @@
 # Pré-requis:
 #   1. Chaos-Mesh cluster-scoped:
 #        ./scripts/05-enable-chaos-mesh-cluster-scope.sh
-#   2. sock-shop accessible (déjà deployé sur observit-cluster1)
+#   2. sock-shop accessible (déjà deployé sur rca-lab)
 #   3. .venv activé, deps installées
 ##############################################
 set -euo pipefail

@@ -4,7 +4,7 @@
 
 Le comportement de STA dépend fortement du régime de données:
 
-- En simulé (benchmark BA historique, cf. `docs/internal/Week2.md`), les classements peuvent être favorables à des variantes non spatiales selon N et protocole.
+- En simulé (benchmark BA historique), les classements peuvent être favorables à des variantes non spatiales selon N et protocole.
 - En réel RCAEval (runs `long` actuels, 5 seeds), STA et GATv2 sont proches sur `trainticket`, mais GATv2 garde un avantage sur `online-boutique`.
 
 ### Réel RCAEval - metrics only (5 seeds, 100 epochs)
@@ -24,7 +24,7 @@ Source: `rca_pipeline/validation_runs/*__metrics_only.json`.
 Sur RCAEval RE2, les jeux utilisés ici sont à `N=5`. A cette échelle:
 
 - le goulot `k` de STA est moins contraignant (souvent `k≈N`);
-- l’avantage asymptotique `O(N + k²)` ne s’exprime pas;
+- le coût théorique `O(N + k²)` n’apporte rien à cette taille;
 - la qualité du score dépend surtout de la séparabilité temporelle des signaux.
 
 Conclusion: à petit N, un modèle full-graph (GATv2) ou temporal-only peut rivaliser avec STA, voire le dépasser selon le dataset.
@@ -43,7 +43,7 @@ Cela suggère que la structure relationnelle utile n’est pas uniforme selon da
 Nous avons exécuté l’ablation dédiée:
 
 - Script: `rca_pipeline/ablation_temporal_only_real.py`
-- Artefact: `rca_pipeline/validation_runs/ablation_temporal_real.json`
+- Artefact: `rca_pipeline/validation_runs/ablation_temporal_real.json` (never committed)
 - Protocole: 5 seeds, 100 epochs, mêmes splits/seed pour STA et temporal-only.
 
 ### STA vs Temporal-only (Avg@1)

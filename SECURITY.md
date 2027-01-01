@@ -4,7 +4,7 @@
 Only the `main` branch is supported.
 
 ## Reporting a vulnerability
-Email **wassim.badraoui@epita.fr** with the subject `[SECURITY] gnn-rca`.
+Email **wassim.badraoui@epita.fr** with the subject `[SECURITY] starca`.
 Do not open a public issue for security reports. Expect a first response within 7 days.
 
 ## Known sandbox-only credentials

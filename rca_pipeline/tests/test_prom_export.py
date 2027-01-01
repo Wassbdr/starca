@@ -25,6 +25,8 @@ def test_prometheus_matrix_becomes_a_rankable_frame(tmp_path, monkeypatch):
     }
 
     class Response:
+        status_code = 200
+
         def __init__(self, result):
             self.result = result
 
@@ -36,7 +38,7 @@ def test_prometheus_matrix_becomes_a_rankable_frame(tmp_path, monkeypatch):
 
     seen = []
 
-    def get(url, params, timeout):
+    def get(url, params, timeout, **kwargs):
         seen.append((url, params["start"], params["end"], params["step"]))
         return Response(payload["cpu" if "cpu_usage" in params["query"] else "mem"])
 

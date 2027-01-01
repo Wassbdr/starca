@@ -9,7 +9,7 @@ argparse *defaults*, so precedence is:
 Keys use the argparse dest names (underscores). Unknown keys are rejected
 (``extra="forbid"``) so a typo fails loudly instead of being ignored.
 
-The real-data contrastive-warmup guardrail (README §5.4) is enforced here at
+The real-data contrastive-warmup guardrail (CONTRIBUTING.md) is enforced here at
 YAML load time, mirroring the runtime guard in ``benchmark_real.py``.
 """
 
@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 WARMUP_GUARD_MESSAGE = (
     "sta_contrastive_warmup > 0 is unsafe on real datasets (collapses Avg@1, "
-    "see README §5.4). Set allow_real_warmup: true to acknowledge the risk."
+    "see CONTRIBUTING.md). Set allow_real_warmup: true to acknowledge the risk."
 )
 
 
@@ -94,6 +94,7 @@ class BenchmarkRealConfig(_YamlConfig):
     normalize: Optional[bool] = False
     deterministic: Optional[bool] = False
     observit_csv: Optional[str] = None
+    split: Optional[str] = "window"
     observit_window: Optional[int] = 12
     observit_topology: Optional[str] = "custom_app"
     include_late_gib: Optional[bool] = False

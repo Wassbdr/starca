@@ -342,16 +342,12 @@ if run_phase_p 6; then
     ok "SHA256 written to $SHA_OUT"
 
     # Regenerate canonical manifest only for the canonical (no-suffix) run:
-    # results_manifest documents the frozen prepublish artifacts and ignores
-    # $SUFFIX, so regenerating it for a suffixed run would just duplicate the
-    # 5-seed manifest under a misleading name.
+    # the manifest covers the committed artifacts and ignores $SUFFIX.
     if [[ -z "$SUFFIX" ]]; then
-      if python -m rca_pipeline.results_manifest --repo-root . \
-           --output "$MANIFEST_OUT" >>"$LOG_DIR/06_manifest.log" 2>&1; then
+      if python -m rca_pipeline.provenance build >>"$LOG_DIR/06_manifest.log" 2>&1; then
         ok "Canonical manifest regenerated → $MANIFEST_OUT"
-        sha256sum "$MANIFEST_OUT" > "${MANIFEST_OUT}.sha256"
       else
-        warn "results_manifest tool failed; manifest not updated (see 06_manifest.log)"
+        warn "manifest build failed; manifest not updated (see 06_manifest.log)"
       fi
     else
       log "Skipping canonical manifest regeneration for suffixed run ($SUFFIX)"

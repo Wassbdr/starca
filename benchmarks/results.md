@@ -6,7 +6,7 @@ STA variant in the comparison tables: `prior`.
 
 CPU: Intel(R) Xeon(R) Processor; one thread per ranker. Seeds: [7, 42, 123]; 300 samples on each side of injection at most, metrics only. Latency is median wall time from a loaded window to a ranking, including STA feature preparation.
 
-RE1 is scored by 5-fold cross-validation per seed: every (service, fault) pair is held out once with all its repetitions, so each RE1 case is ranked once per seed by a model that never saw its pair. RE2 and RE3 are transfer sets ranked by a model fitted on all RE1 cases of the same system; nothing is fitted or selected on them. AC@k is a top-k hit rate; Avg@5 averages AC@1 through AC@5. The ± value is the standard deviation over seeds. Wrong counts rankings whose first service is not the injected one; timeouts and failures are counted separately and score as misses.
+RE1 is scored by 5-fold cross-validation per seed: every (service, fault) pair is held out once with all its repetitions, so each RE1 case is ranked once per seed by a model that never saw its pair. RE2 and RE3 are transfer sets ranked by a model fitted on all RE1 cases of the same system; nothing is fitted on them. They did inform one choice: the `ratio` variant scored better on RE1 and was dropped because it scored worse on RE2 (CHANGELOG.md, 0.4.0). AC@k is a top-k hit rate; Avg@5 averages AC@1 through AC@5. The ± value is the standard deviation over seeds. Wrong counts rankings whose first service is not the injected one; timeouts and failures are counted separately and score as misses.
 
 Numeric path pinned (see docs/reproducibility.md): yes. Feature fingerprint `ac5c4b808b42638b`; model fingerprint `b27a20e3b790900c`.
 

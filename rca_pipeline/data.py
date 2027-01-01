@@ -145,10 +145,30 @@ def demo_case(root: Path) -> Path:
 
 
 def main(argv: list[str] | None = None, *, prog: str | None = None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__, prog=prog)
-    parser.add_argument("--root", type=Path, default=Path.home() / "data" / "rcaeval")
-    parser.add_argument("--suites", nargs="+", choices=sorted(COUNTS), default=list(COUNTS))
-    parser.add_argument("--source", choices=("auto", "figshare", "hf"), default="auto")
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        prog=prog,
+        epilog="example: rca data --source hf --systems ob --metrics-only",
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=Path.home() / "data" / "rcaeval",
+        help="Folder to download into (default: ~/data/rcaeval).",
+    )
+    parser.add_argument(
+        "--suites",
+        nargs="+",
+        choices=sorted(COUNTS),
+        default=list(COUNTS),
+        help="RCAEval suites to fetch (default: all).",
+    )
+    parser.add_argument(
+        "--source",
+        choices=("auto", "figshare", "hf"),
+        default="auto",
+        help="Figshare archive or Hugging Face mirror (default: Figshare, then the mirror).",
+    )
     parser.add_argument(
         "--systems",
         nargs="+",

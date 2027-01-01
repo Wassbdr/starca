@@ -23,6 +23,7 @@ from rca_pipeline.common import (
     runtime_env_info,
     set_all_seeds,
     set_torch_deterministic,
+    split_by_run,
     stratified_split_shuffle,
 )
 from rca_pipeline.drift_detector import make_k8s_drift_detector
@@ -55,6 +56,8 @@ def _clone_pyg_data(d):
         out.y = d.y.clone()
     if hasattr(d, "root_cause"):
         out.root_cause = list(d.root_cause)
+    if hasattr(d, "run"):
+        out.run = d.run
     for attr in ("x_logs", "x_traces"):
         if hasattr(d, attr) and getattr(d, attr) is not None:
             setattr(out, attr, getattr(d, attr).clone())
@@ -420,7 +423,7 @@ def train_and_eval_sta(
 
     # ---- Contrastive warmup (InfoNCE on Z_subgraph + variational GIB) ----
     # warmup_mode="legacy" reproduces the documented real-data collapse
-    # (README §5.4): anchors AND negatives are random halves of the same
+    # (CONTRIBUTING.md): anchors AND negatives are random halves of the same
     # all-anomalous pool, so most negatives share the anchor's root cause
     # and InfoNCE tears same-class embeddings apart. "class_aware" masks
     # same-class pairs out of the negative set (losses.class_aware_info_nce_loss).
@@ -432,7 +435,7 @@ def train_and_eval_sta(
         # k == N (small real topologies, e.g. RCAEval N=5): there is no
         # bottleneck to regularize, and KL(p || Bernoulli(1-eps)) blows up the
         # (1-p)*log((1-p)/eps) term - selector logits saturate and supervised
-        # training can never recover (the §5.4 collapse, isolated by ablation:
+        # training can never recover (the warmup collapse, isolated by ablation:
         # GIB-only warmup reproduces Avg@1=0.20, NCE-only does not).
         gib_active = target_rate < 1.0
         model.set_temperature(2.0)
@@ -815,8 +818,22 @@ def _run_single_dataset(
     mm_skipped_seeds: List[int] = []
     mm_executed_seeds = 0
     scaler_stats: Optional[Dict[str, object]] = None
+
+    def split(windows: list, seed: int) -> tuple:
+        if getattr(args, "split", "window") == "run":
+            return split_by_run(windows, train_ratio=0.8, name_to_idx=name_to_idx, seed=seed)
+        return stratified_split_shuffle(
+            windows,
+            train_ratio=0.8,
+            name_to_idx=name_to_idx,
+            seed=seed,
+            keep_at_least_one_in_test=True,
+        )
+
     split_trace: Dict[str, object] = {
-        "type": "stratified_split_shuffle",
+        "type": "split_by_run"
+        if getattr(args, "split", "window") == "run"
+        else "stratified_split_shuffle",
         "mode": "varying_split_by_run_seed",
         "seed_source": "run_seed",
         "train_ratio": 0.8,
@@ -831,13 +848,7 @@ def _run_single_dataset(
         else:
             base = data_list
         # Unified stratified split with shuffle (order-independent).
-        train_data, test_data = stratified_split_shuffle(
-            base,
-            train_ratio=0.8,
-            name_to_idx=name_to_idx,
-            seed=seed,
-            keep_at_least_one_in_test=True,
-        )
+        train_data, test_data = split(base, seed)
         _warn_split_quality(train_data, test_data, name_to_idx, seed)
 
         if normalize_train_test:
@@ -852,13 +863,7 @@ def _run_single_dataset(
         elif bool(getattr(args, "normalize", False)):
             # Optional, consistent train-only normalization for RCAEval as well.
             base_cloned = [_clone_pyg_data(d) for d in base]
-            train_data, test_data = stratified_split_shuffle(
-                base_cloned,
-                train_ratio=0.8,
-                name_to_idx=name_to_idx,
-                seed=seed,
-                keep_at_least_one_in_test=True,
-            )
+            train_data, test_data = split(base_cloned, seed)
             scaler = GraphBuilder.fit_scaler(train_data)
             train_data = GraphBuilder.apply_scaler(train_data, scaler)
             test_data = GraphBuilder.apply_scaler(test_data, scaler)
@@ -871,7 +876,7 @@ def _run_single_dataset(
         if args.use_mm and args.mm_strict:
             eps = 1e-8
 
-            def _has_signal_on_all(dl: list, attr: str) -> bool:
+            def _has_signal_on_all(dl: list, attr: str, eps: float = eps) -> bool:
                 return bool(dl) and all(
                     hasattr(d, attr)
                     and getattr(d, attr) is not None
@@ -912,7 +917,7 @@ def _run_single_dataset(
         if args.use_mm and args.mm_trace_prior:
             eps = 1e-8
 
-            def _has_any_trace_signal(dl: list) -> bool:
+            def _has_any_trace_signal(dl: list, eps: float = eps) -> bool:
                 return any(
                     hasattr(d, "x_traces")
                     and d.x_traces is not None
@@ -1411,6 +1416,13 @@ def main():
         type=str,
         default=None,
         help="Fichier CSV ou répertoire dataset_*.csv (labo K8s observ-it). Ignore --dataset / RCAEval.",
+    )
+    parser.add_argument(
+        "--split",
+        choices=("window", "run"),
+        default="window",
+        help="With --observit-csv: split windows at random (the published figures, optimistic "
+        "because windows overlap) or whole fault runs.",
     )
     parser.add_argument(
         "--observit-window",

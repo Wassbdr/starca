@@ -739,7 +739,6 @@ def train_gat_compact(
             for start in range(0, n_train, batch_size):
                 idx = perm[start : start + batch_size]
                 x_b, y_b = x_train_sup[idx], y_train_sup[idx]
-                B = x_b.size(0)
                 opt_sup.zero_grad()
                 logits, _, _ = model(x_b, ei)
                 loss = F.cross_entropy(logits, y_b)

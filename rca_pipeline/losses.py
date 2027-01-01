@@ -60,7 +60,7 @@ def class_aware_info_nce_loss(
 ) -> torch.Tensor:
     """InfoNCE where negatives are restricted to *different-class* samples.
 
-    Motivation (real-data warmup collapse, README §5.4): on real datasets the
+    Motivation (real-data warmup collapse, CONTRIBUTING.md): on real datasets the
     warmup pool contains only anomalous windows of a handful of root-cause
     classes. Plain InfoNCE then pushes apart windows that share the anchor's
     root cause, destroying the selector before supervised training starts
@@ -161,7 +161,7 @@ def variational_gib_loss(
     """
     # Float32 cannot represent 1 - 1e-8 (== 1.0 exactly), so a clamp at
     # 1-eps with the default eps is a no-op near 1 and KL(p || Bern(1))
-    # evaluates to inf with NaN gradients (the §5.4 warmup collapse on
+    # evaluates to inf with NaN gradients (the warmup collapse on
     # k == N topologies). Clamp with a float32-representable margin.
     margin = max(eps, 1e-6)
     p = M_soft.clamp(margin, 1.0 - margin)

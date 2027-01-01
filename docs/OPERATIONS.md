@@ -18,7 +18,7 @@ Versioned configs live in `configs/`:
 | `configs/train_sockshop.yaml` | `python -m rca_pipeline.train_and_persist` |
 
 Unknown keys and type errors fail loudly. The real-data guardrail
-(`sta_contrastive_warmup > 0` on real datasets, README §5.4) is rejected at
+(`sta_contrastive_warmup > 0` on real datasets, see `CONTRIBUTING.md`, "Guardrails") is rejected at
 YAML load time unless `allow_real_warmup: true` is set explicitly.
 
 ## 2. Model lifecycle (current state)
@@ -31,8 +31,9 @@ uvicorn serving.serve:app                           # serves the bundle
 ```
 
 The bundle is **not** baked into the Docker image. The serve container reads
-`MODEL_BUNDLE` (default `/app/checkpoints/sta_sockshop_v1`); in Kubernetes the
-bundle is mounted from a volume (`serving/k8s-deployment.yaml`). Each bundle's
+`MODEL_BUNDLE`. When it is unset, the service uses the packaged RE1 model. The
+Kubernetes manifests set it to `/app/checkpoints/sta_sockshop_v1`, mounted from a
+volume (`serving/k8s-deployment.yaml`). Each bundle's
 `metadata.json` carries full provenance: git commit, training info, HPO source,
 torch/python versions.
 
@@ -78,7 +79,7 @@ docker build -f serving/Dockerfile.watcher -t rca-sta-watcher .
 - Key Prometheus series:
   - `rca_predictions_total{status}` - ok / bad_request / error / unavailable
   - `rca_predict_latency_seconds` - histogram
-  - `rca_model_info{git_commit,created_at,...}` - identifies the served bundle
+  - `rca_model_info{model_version,fingerprint,git_commit,created_at,num_nodes,k}` - identifies the served model; labels that do not apply are empty
   - `rca_watcher_*` - polling loop, alerts, ntfy deliveries
 
 ## 6. Watcher & alerting
@@ -120,9 +121,12 @@ supported by the 2.x server. Resolve the alias to a version first
 `.github/workflows/release.yml` builds+pushes `rca-sta-{serve,watcher,train}`
 to GHCR (public, sha+semver) on main/tags. `docker/train.Dockerfile` is the
 training/retraining/initContainer image. `.dockerignore` keeps data out of
-the build context. `deploy.yml` runs `helm upgrade` on a **self-hosted**
-runner (cluster has private IPs) - `main`/`workflow_dispatch` only, never
-`pull_request`.
+the build context. Deployment is a manual `helm upgrade` run from a machine
+with cluster access (the cluster has private IPs):
+```
+helm upgrade --install rca-stack deploy/helm/rca-stack \
+  --namespace rca-sandbox --create-namespace --set image.tag=sha-<commit> --wait
+```
 
 ### Serving pulls the model by alias
 The serve pod's initContainer runs `serving/fetch_bundle.py` to download
@@ -164,6 +168,6 @@ timeline.
 
 - MLflow on SQLite + PVC (1 replica, `Recreate`). At scale: Postgres backend
   + object-store artifacts (documented path, not implemented).
-- CD via a self-hosted runner on `workflow_dispatch`/`main` only. At scale:
-  Argo CD (pull-based GitOps, no runner exposure).
+- No continuous deployment from this repository. At scale: Argo CD
+  (pull-based GitOps, no runner exposure).
 - Promotion is manual. At scale: automated gate + canary traffic-split.

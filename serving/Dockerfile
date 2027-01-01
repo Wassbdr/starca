@@ -25,6 +25,7 @@ COPY --from=builder /root/.local /root/.local
 ENV PATH=/root/.local/bin:$PATH \
     PYTHONPATH=/app \
     PYTHONUNBUFFERED=1 \
+    LOG_FORMAT=json \
     OMP_NUM_THREADS=1
 
 COPY rca_pipeline/ /app/rca_pipeline/

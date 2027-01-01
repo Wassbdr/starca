@@ -9,10 +9,9 @@ Layered relative to the existing online detector:
 Reference data is a feature sample exported at train time
 (``reference_windows.parquet`` in the bundle). Current data is the last
 N hours pulled via the existing PrometheusConnector. Per-feature drift is
-computed with Evidently's DataDriftPreset when available, else a built-in
-KS / PSI fallback (so the job runs without the [monitoring] extra). The
-drift share is pushed to Prometheus (Pushgateway) and an HTML report is
-logged to MLflow when configured.
+computed with Evidently's DataDriftPreset (the [monitoring] extra, below 0.7,
+whose API this job uses), else a built-in PSI fallback. The log says which
+engine ran. The drift share is pushed to Prometheus (Pushgateway).
 
     python -m rca_pipeline.monitoring.drift_job \
         --reference /bundle/reference_windows.parquet \
@@ -79,12 +78,17 @@ def fallback_drift(
 
 
 def evidently_drift(reference: np.ndarray, current: np.ndarray) -> Optional[Dict[str, object]]:
-    """Evidently DataDriftPreset; returns None if Evidently is unavailable."""
+    """Evidently DataDriftPreset; returns None, and logs why, if it cannot be imported."""
     try:
         import pandas as pd
         from evidently.metric_preset import DataDriftPreset
         from evidently.report import Report
-    except ImportError:
+    except ImportError as exc:
+        logger.warning(
+            "Evidently cannot be used (%s); install 'starca[monitoring]', which needs "
+            "evidently below 0.7.",
+            exc,
+        )
         return None
 
     cols = [
@@ -189,6 +193,8 @@ def run(
     current = _fetch_current(prometheus_url, namespace, lookback_hours)
 
     res = evidently_drift(reference, current) or fallback_drift(reference, current)
+    engine = "Evidently" if res["method"] == "evidently" else "built-in PSI fallback"
+    logger.info("Drift engine used: %s", engine)
     logger.info(
         "Drift: share=%.3f (%d/%d features, method=%s)",
         res["drift_share"],

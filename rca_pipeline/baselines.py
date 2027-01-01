@@ -4,10 +4,11 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from common import NAME_TO_IDX
 from sklearn.ensemble import RandomForestClassifier
 from torch_geometric.data import Data
 from torch_geometric.nn import GCNConv
+
+from rca_pipeline.common import NAME_TO_IDX
 
 
 def get_ranking_metrics(

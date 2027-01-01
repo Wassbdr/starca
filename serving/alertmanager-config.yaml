@@ -5,12 +5,8 @@
 # un webhook.
 #
 # Pourquoi webhook plutot qu'email :
-#   Le relais SMTP interne (smtp.devoteam.com:25) refuse le RCPT vers
-#   @devoteam.com sans authentification ("554 5.7.1 Relay access denied")
-#   et aucun compte SMTP authentifie n'est dispo pour la demo. Un webhook
-#   contourne ce blocage : la requete sortante HTTPS est autorisee depuis
-#   le cluster, et le service de notification (ntfy / Slack / Discord /
-#   Teams) reste hors infrastructure Devoteam.
+#   un relais SMTP d'entreprise demande en general un compte authentifie.
+#   Un webhook ne demande qu'une sortie HTTPS depuis le cluster.
 #
 # Cible par defaut : ntfy.sh
 #   - service public gratuit, sans compte
@@ -18,9 +14,8 @@
 #     n'importe qui peut lire) et inscris-y l'app ntfy sur ton tel
 #     (Android/iOS) OU laisse https://ntfy.sh/<TOPIC> ouvert dans un
 #     onglet.
-#   - REMPLACE `wassim-rca-ae47c51eb01cd276` ci-dessous par un slug a toi
-#     (idealement long et imprevisible, ex.
-#      `wassim-rca-7f4a9c2e1b8d`).
+#   - mets ce TOPIC (long et imprevisible) dans la variable NTFY_TOPIC
+#     de serving/k8s-watcher.yaml.
 #
 # Apply :
 #   kubectl apply -f serving/alertmanager-config.yaml

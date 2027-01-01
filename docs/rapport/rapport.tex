@@ -137,7 +137,7 @@
 \chapter*{Remerciements}
 \addcontentsline{toc}{chapter}{Remerciements}
 
-Je tiens \`a remercier mon tuteur entreprise au sein de \textbf{Devoteam} pour son accompagnement tout au long du stage, et en particulier pour l'acc\`es au cluster Kubernetes \texttt{observit-cluster1} qui a rendu possibles les exp\'eriences de collecte de t\'el\'em\'etrie et d'injection de chaos. Sans ce terrain de jeu r\'eel, le travail serait rest\'e cantonn\'e \`a des donn\'ees synth\'etiques.
+Je tiens \`a remercier mon tuteur entreprise au sein de \textbf{Devoteam} pour son accompagnement tout au long du stage, et en particulier pour l'acc\`es au cluster Kubernetes qui a rendu possibles les exp\'eriences de collecte de t\'el\'em\'etrie et d'injection de chaos. Sans ce terrain de jeu r\'eel, le travail serait rest\'e cantonn\'e \`a des donn\'ees synth\'etiques.
 
 Je remercie \'egalement mon tuteur acad\'emique \`a l'\textbf{EPITA} pour ses conseils m\'ethodologiques sur la mise en place du protocole exp\'erimental (s\'eparation train/test, gestion des seeds, matrice de comparabilit\'e). Ces \'echanges ont structur\'e la rigueur du protocole.
 
@@ -168,7 +168,7 @@ Au-del\`a de l'\'evaluation, j'ai mis en place une cha\^ine op\'erationnelle com
 
 Root Cause Analysis (RCA) in microservice architectures is challenging because failures propagate across service dependency graphs, observable signals are noisy, and the search space grows with the number of instrumented services. This work presents STA (Select-Then-Analyze), an early-bottleneck spatio-temporal graph neural network that reduces RCA complexity from $O(N^2)$ to $O(N + k^2)$ by selecting a compact candidate subgraph before deep spatial analysis. STA combines a zero-hop temporal encoder, a differentiable Straight-Through Estimator selector, and Variational Graph Information Bottleneck regularization.
 
-Four model variants (STA, GATv2, STA-MM, GATv2-MM) are evaluated across four regimes: synthetic Barab\'asi-Albert graphs ($N \in \{20,50,100\}$), three public RCAEval datasets ($N{=}5$), a private Kubernetes cluster running sock-shop ($N{=}14$), and a 50-service synthetic-but-real deployment on the same cluster. This is a deliberately honest study, not a SOTA claim. Four findings: (i) STA's $O(N+k^2)$ design keeps per-query latency flat as $N$ grows, and its accuracy edge is real but modest and shrinks under scrutiny ($+6.2 \to +2.3$~pp Avg@1 at $N{=}100$ from 5 to 10 seeds; $+5.7$~pp on the $N{=}50$ cluster); (ii) at small graph scale ($N \le 14$), STA, GATv2 and a strong statistical baseline are within noise; (iii) an isoperimetric re-run of BARO (same cases/split/metrics) shows it is far stronger than its published number and beats my models on Online Boutique --- no SOTA claim; (iv) multimodal fusion degrades or matches metrics-only on RCAEval while halving variance on the cluster, a consistent negative result. Beyond evaluation, the project delivers an end-to-end operational pipeline: Optuna hyperparameter optimization, a persisted model bundle, a containerized FastAPI inference service, and a live Kubernetes deployment with Prometheus integration.
+Four model variants (STA, GATv2, STA-MM, GATv2-MM) are evaluated across four regimes: synthetic Barab\'asi-Albert graphs ($N \in \{20,50,100\}$), three public RCAEval datasets ($N{=}5$), a private Kubernetes cluster running sock-shop ($N{=}14$), and a 50-service synthetic-but-real deployment on the same cluster. This is a deliberately honest study, not a SOTA claim. Four findings: (i) STA's $O(N+k^2)$ cost is theoretical (measured latency grows with $N$), and its accuracy edge is real but modest and shrinks under scrutiny ($+6.2 \to +2.3$~pp Avg@1 at $N{=}100$ from 5 to 10 seeds; $+5.7$~pp on the $N{=}50$ cluster); (ii) at small graph scale ($N \le 14$), STA, GATv2 and a strong statistical baseline are within noise; (iii) an isoperimetric re-run of BARO (same cases/split/metrics) shows it is far stronger than its published number and beats my models on Online Boutique --- no SOTA claim; (iv) multimodal fusion degrades or matches metrics-only on RCAEval while halving variance on the cluster, a consistent negative result. Beyond evaluation, the project delivers an end-to-end operational pipeline: Optuna hyperparameter optimization, a persisted model bundle, a containerized FastAPI inference service, and a live Kubernetes deployment with Prometheus integration.
 
 \vspace{0.5cm}
 \textbf{Keywords}: Root Cause Analysis, microservices, spatio-temporal GNN, Information Bottleneck, Kubernetes, Chaos Mesh, Optuna, FastAPI.
@@ -554,7 +554,7 @@ ObservIT massive $N{=}50$ & Cluster K8s priv\'e & Devoteam & 50 & 4 sc\'enarios 
 
 \paragraph{RCAEval public.} Trois jeux de donn\'ees du benchmark RCAEval~: \texttt{trainticket} (Java, 5 services), \texttt{sockshop} (Go, 5 services), \texttt{online-boutique} (polyglotte Google, 5 services). Tous trois collect\'es depuis des d\'eploiements Kubernetes avec injection de chaos Chaos Mesh (stress CPU, m\'emoire, network delay, network loss, pod kill).
 
-\paragraph{ObservIT cluster (sock-shop $N{=}14$).} Cluster Kubernetes priv\'e Devoteam \texttt{observit-cluster1} ex\'ecutant l'application sock-shop compl\`ete (14 services). Les sc\'enarios de panne sont inject\'es via cinq manifestes Chaos Mesh con\c{c}us pour couvrir les trois classes de la taxonomie (\cref{tab:sockshop-scenarios}).
+\paragraph{ObservIT cluster (sock-shop $N{=}14$).} Cluster Kubernetes priv\'e Devoteam ex\'ecutant l'application sock-shop compl\`ete (14 services). Les sc\'enarios de panne sont inject\'es via cinq manifestes Chaos Mesh con\c{c}us pour couvrir les trois classes de la taxonomie (\cref{tab:sockshop-scenarios}).
 
 \begin{table}[ht]
 \centering
@@ -675,11 +675,11 @@ GCN full-graph & 0{,}466 $\pm$ 0{,}042 & 0{,}537 $\pm$ 0{,}039 & 0{,}567 $\pm$ 0
 \includegraphics[width=\linewidth]{figures/scaling.pdf}
 \caption{Scalabilit\'e sur graphes BA synth\'etiques (5 seeds, $\pm$\'ecart-type).
 (a)~STA est le seul mod\`ele dont l'avantage Avg@1 cro\^it avec $N$~;
-(b)~la latence par requ\^ete de STA reste plate (born\'ee par $O(k^2)$).}
+(b)~de $N{=}20$ \`a $100$, la latence de STA varie peu et reste la plus \'elev\'ee~; les mesures jusqu'\`a $N{=}2000$ sont dans \texttt{results/scaling\_benchmark.json}.}
 \label{fig:sim-scaling}
 \end{figure}
 
-\paragraph{Analyse.} \`A $N{=}20$, GATv2 et le GCN full-graph d\'epassent l\'eg\`erement STA (0{,}828--0{,}830 vs.\ 0{,}805). \`A cette \'echelle, $k{=}5 \approx N/4$ et le sous-graphe s\'electionn\'e capture la majeure partie de la connectivit\'e du graphe~: le goulot de s\'election apporte peu tandis qu'il introduit de la variance via le bruit de Gumbel. \`A partir de $N{=}50$, l'avantage d'efficacit\'e de STA se mat\'erialise~: 0{,}589 vs.\ 0{,}571 pour GATv2 ($+1{,}8$~pp). \`A $N{=}100$, l'\'ecart se creuse \`a $+6{,}3$~pp (0{,}552 vs.\ 0{,}490). Random Forest s'effondre \`a $N{=}100$ (0{,}065), confirmant que les approches non structurelles ne g\'en\'eralisent pas aux grands graphes h\'et\'erog\`enes.
+\paragraph{Analyse.} \`A $N{=}20$, GATv2 et le GCN full-graph d\'epassent l\'eg\`erement STA (0{,}828--0{,}830 vs.\ 0{,}805). \`A cette \'echelle, $k{=}5 \approx N/4$ et le sous-graphe s\'electionn\'e capture la majeure partie de la connectivit\'e du graphe~: le goulot de s\'election apporte peu tandis qu'il introduit de la variance via le bruit de Gumbel. \`A partir de $N{=}50$, l'avantage en pr\'ecision de STA se mat\'erialise~: 0{,}589 vs.\ 0{,}571 pour GATv2 ($+1{,}8$~pp). \`A $N{=}100$, l'\'ecart se creuse \`a $+6{,}3$~pp (0{,}552 vs.\ 0{,}490). Random Forest s'effondre \`a $N{=}100$ (0{,}065), confirmant que les approches non structurelles ne g\'en\'eralisent pas aux grands graphes h\'et\'erog\`enes.
 
 \section{Benchmark RCAEval r\'eel --- m\'etriques seules}
 \label{sec:resultats-real}
@@ -1219,12 +1219,12 @@ Sur les fen\^etres de test synth\'etiques (\cref{sec:resultats-ablation}), STA p
 \chapter{Discussion}
 \label{chap:discussion}
 
-\section{Quand l'avantage d'efficacit\'e de STA se mat\'erialise}
+\section{Quand l'avantage en pr\'ecision de STA se mat\'erialise}
 \label{sec:disc-sta-quand}
 
-L'\'evidence est coh\'erente~: l'avantage $\mathcal{O}(N + k^2)$ de STA est mesurable \`a partir de $N{=}50$ et substantiel \`a $N{=}100$ ($+6{,}3$~pp Avg@1 vs.\ GATv2 en synth\'etique, $+5{,}8$~pp vs.\ GATv2 en r\'eel \`a $N{=}50$). En dessous de $N{=}20$, le goulot de s\'election ne fournit aucun b\'en\'efice --- $k$ approche $N$, l'extraction de sous-graphe est effectivement \emph{no-op}, et le bruit de Gumbel suppl\'ementaire du STESelector introduit de la variance.
+L'\'evidence est coh\'erente~: l'avantage en pr\'ecision de STA est mesurable \`a partir de $N{=}50$ et substantiel \`a $N{=}100$ ($+6{,}3$~pp Avg@1 vs.\ GATv2 en synth\'etique, $+5{,}8$~pp vs.\ GATv2 en r\'eel \`a $N{=}50$). En dessous de $N{=}20$, le goulot de s\'election ne fournit aucun b\'en\'efice --- $k$ approche $N$, l'extraction de sous-graphe est effectivement \emph{no-op}, et le bruit de Gumbel suppl\'ementaire du STESelector introduit de la variance.
 
-Pour le d\'eploiement pratique~: les syst\`emes avec moins de 20 services instrument\'es devraient pr\'ef\'erer GATv2 pour sa simplicit\'e et sa moindre sensibilit\'e aux hyperparam\`etres. Les syst\`emes avec 50+ services devraient pr\'ef\'erer fortement STA --- pour la performance et pour la pr\'edictibilit\'e de la latence d'inf\'erence (le co\^ut par requ\^ete de STA est born\'e par $\mathcal{O}(k^2)$, ind\'ependant de la croissance de $N$).
+Pour le d\'eploiement pratique~: les syst\`emes avec moins de 20 services instrument\'es devraient pr\'ef\'erer GATv2 pour sa simplicit\'e et sa moindre sensibilit\'e aux hyperparam\`etres. Les syst\`emes avec 50+ services peuvent pr\'ef\'erer STA pour un gain modeste en pr\'ecision, mais pas pour la vitesse~: le co\^ut $\mathcal{O}(N+k^2)$ est th\'eorique et la latence mesur\'ee cro\^it avec $N$ (\texttt{results/scaling\_benchmark.json}).
 
 \section{Pourquoi le graphe aide peu \`a petit $N$}
 \label{sec:disc-graphe}
@@ -1289,7 +1289,7 @@ Je liste les limites explicitement pour que les contributions puissent \^etre ju
 
 J'ai pr\'esent\'e STA, un GNN \`a goulot pr\'ecoce pour l'analyse de cause racine en microservices qui atteint une complexit\'e $\mathcal{O}(N + k^2)$ en s\'electionnant un sous-graphe candidat compact avant l'analyse spatio-temporelle profonde. L'\'evaluation syst\'ematique sur graphes synth\'etiques, trois datasets RCAEval, et un cluster Kubernetes Devoteam (\`a $N{=}14$ et $N{=}50$) produit trois constats durables~:
 
-\paragraph{Constat 1.} L'avantage d'efficacit\'e asymptotique de STA est r\'eel mais \emph{modeste} et va dans la m\^eme direction en synth\'etique et en r\'eel \`a $N \ge 50$~: $+6{,}3$~pp Avg@1 vs.\ GATv2 \`a $N{=}100$ sur graphes BA (mais $+2{,}4$~pp seulement \`a 10 seeds, cf.\ \cref{sec:robustesse}) et $+5{,}8$~pp \`a $N{=}50$ sur le cluster (variance $4{,}6\times$ plus faible). La latence par requ\^ete de STA reste par ailleurs plate quand $N$ cro\^it (born\'ee par $O(k^2)$). \`A $N \le 14$ --- l'\'echelle des datasets RCAEval publics et du d\'eploiement sock-shop --- STA, GATv2 et une baseline statistique forte restent dans le bruit l'un de l'autre. Je ne revendique aucun SOTA.
+\paragraph{Constat 1.} L'avantage en pr\'ecision de STA \`a grand $N$ est r\'eel mais \emph{modeste} et va dans la m\^eme direction en synth\'etique et en r\'eel \`a $N \ge 50$~: $+6{,}3$~pp Avg@1 vs.\ GATv2 \`a $N{=}100$ sur graphes BA (mais $+2{,}4$~pp seulement \`a 10 seeds, cf.\ \cref{sec:robustesse}) et $+5{,}8$~pp \`a $N{=}50$ sur le cluster (variance $4{,}6\times$ plus faible). Le co\^ut $O(N+k^2)$ reste th\'eorique~: la latence mesur\'ee cro\^it avec $N$. \`A $N \le 14$ --- l'\'echelle des datasets RCAEval publics et du d\'eploiement sock-shop --- STA, GATv2 et une baseline statistique forte restent dans le bruit l'un de l'autre. Je ne revendique aucun SOTA.
 
 \paragraph{Constat 2.} La fusion multimodale (m\'etriques + logs + traces) n'am\'eliore pas --- et d\'egrade souvent --- les performances sur les datasets RCAEval. Ce r\'esultat n\'egatif est robuste \`a travers mod\`eles et datasets, et est coh\'erent avec l'hypoth\`ese que la qualit\'e log/trace dans les environnements exp\'erimentaux contr\^ol\'es est insuffisante pour fournir un signal discriminant au-del\`a des m\'etriques. Sur un cluster live avec observabilit\'e plus riche, STA-MM ne r\'egresse pas et r\'eduit la variance, sugg\'erant que la qualit\'e des donn\'ees est le facteur limitant.
 
@@ -1314,7 +1314,7 @@ Quatre axes concrets, par ordre de priorit\'e d\'ecroissante~:
 \begin{enumerate}
   \item \textbf{D\'etecteur cascade-aware.} Concevoir le dual du d\'etecteur gray failure actuel~: identifier les nœuds dont les voisins imm\'ediats sont anomaliques mais dont les m\'etriques propres sont nominales. C'est le mode de panne empirique qui d\'efie le plus STA et GATv2 sur cluster (\cref{sec:disc-cascade}).
   \item \textbf{Extension de la couverture des sc\'enarios chaos.} Plus de variantes de cascade, plus de gray failures \`a taux de perte plus faibles (1--5\,\%), plus de pannes m\'etastables. Cinq sc\'enarios est trop peu pour conclure rigoureusement sur la robustesse par failure type.
-  \item \textbf{Scaling \`a $N > 50$ sur topologie microservices r\'eelle.} La $N{=}50$ actuelle est synth\'etique-uniforme. Une topologie h\'et\'erog\`ene avec services Java/Go/Python r\'eels (une instance OpenTelemetry Demo, par exemple) renforcerait le claim asymptotique.
+  \item \textbf{Scaling \`a $N > 50$ sur topologie microservices r\'eelle.} La $N{=}50$ actuelle est synth\'etique-uniforme. Une topologie h\'et\'erog\`ene avec services Java/Go/Python r\'eels (une instance OpenTelemetry Demo, par exemple) renforcerait le r\'esultat \`a grand $N$.
   \item \textbf{M\'etriques de qualit\'e multimodale.} D\'evelopper une statistique simple (entropie inter-modale, ratio variance logs/m\'etriques) calculable pendant le warmup, qui d\'ecide d'activer ou non MM avant l'entra\^inement complet. Transforme un r\'esultat n\'egatif en outil op\'erationnel.
 \end{enumerate}
 
@@ -1400,7 +1400,7 @@ ranked = predict(b, window, top_k=3)  # liste [(service, score)]
 \chapter{Chronologie du stage}
 \label{ann:chronologie}
 
-Cette annexe r\'esume les jalons hebdomadaires du stage, condens\'es depuis les notes hebdomadaires (\texttt{docs/internal/Week1.md} \`a \texttt{Week5.md}).
+Cette annexe r\'esume les jalons hebdomadaires du stage.
 
 \paragraph{Semaine 1 --- Formalisation et baseline.}
 Mise en place de la formalisation RCA comme probl\`eme inverse parcimonieux (\cref{eq:rca-inverse}). Lecture critique de la litt\'erature RCA microservices (MicroRCA, CausaRank, E-Diagnosis, BARO). Premi\`ere baseline GCN \emph{full-graph} sur donn\'ees synth\'etiques. D\'efinition de la taxonomie hard / cascade / gray.
@@ -1409,7 +1409,7 @@ Mise en place de la formalisation RCA comme probl\`eme inverse parcimonieux (\cr
 Impl\'ementation de l'architecture STGCN+GIB avec asymmetric GIB loss (\cref{sec:methode-sta}). Premier benchmark sur graphes BA $N \in \{20, 50, 100\}$ avec 5 seeds. Mise en place de la matrice de comparabilit\'e (\cref{sec:comparabilite}).
 
 \paragraph{Semaine 3 --- STA et GATv2.}
-D\'eveloppement de STA (5 \'etages, complexit\'e $\mathcal{O}(N + k^2)$). Ajout de GATv2 comme baseline late-bottleneck. Confirmation de l'avantage asymptotique de STA \`a $N \ge 50$ (\cref{tab:sim-summary}). D\'ebut de l'\'evaluation sur RCAEval r\'eel.
+D\'eveloppement de STA (5 \'etages, complexit\'e $\mathcal{O}(N + k^2)$). Ajout de GATv2 comme baseline late-bottleneck. Avantage en Avg@1 de STA observ\'e \`a $N \ge 50$ (\cref{tab:sim-summary}). D\'ebut de l'\'evaluation sur RCAEval r\'eel.
 
 \paragraph{Semaine 4 --- Multimodal et observations n\'egatives.}
 Impl\'ementation des variantes MM (STA-MM, GATv2-MM). Constat du r\'esultat n\'egatif robuste de la fusion multimodale sur RCAEval (\cref{sec:resultats-mm}). D\'eploiement initial du cluster ObservIT sock-shop (Devoteam) et premi\`eres campagnes chaos.

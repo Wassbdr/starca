@@ -2,7 +2,7 @@
 
 Improvements explored on top of the canonical results. The frozen artifacts
 in `results_transmission/` are untouched; every number here comes from new
-runs (commands given inline). Protocol: same as README §5 (stratified split
+runs (commands given inline). Protocol: the historical one (stratified split
 80/20 per seed, `--sta-contrastive-warmup 0` unless stated, 3 seeds 42/123/7
 for exploration, 10 seeds for final claims).
 
@@ -44,7 +44,7 @@ ObservIT cascade scenario (§3).
 
 ## 2. Real-data contrastive-warmup collapse - mechanism + fix
 
-**Documented failure** (README §5.4): warmup=10 drops TrainTicket Avg@1
+**Documented failure** (`CONTRIBUTING.md`, "Guardrails"): warmup=10 drops TrainTicket Avg@1
 from 73% to 0%; all real benchmarks therefore run warmup=0 (guardrail).
 
 **Mechanism found in `benchmark_real.train_and_eval_sta`:** the warmup pool

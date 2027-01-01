@@ -121,19 +121,19 @@ Cinq hypothèses structurent la conception des modèles. Elles ont été testée
 
 | # | Postulat | Protocole de test | Verdict |
 |---|---|---|---|
-| P1 | STA bat les modèles full-graph à grand N (avantage asymptotique O(N+k²)) | Benchmark simulé BA, N∈{20,50,100}, 5 seeds | **CONFIRMÉ** à N≥50 |
+| P1 | STA bat les modèles full-graph en précision à grand N | Benchmark simulé BA, N∈{20,50,100}, 5 seeds | **CONFIRMÉ** à N≥50 |
 | P2 | L'avantage STA se transfère sur les datasets réels | RCAEval 3 datasets, metrics-only, 5 seeds, 100 epochs | **PARTIEL** : vrai sur 2/3 datasets |
 | P3 | La structure graphe apporte un gain vs temporal-only | Ablation T5 : STA vs STA sans GCN, mêmes splits | **MARGINAL** : +2% trainticket, 0 ou négatif ailleurs |
 | P4 | La fusion multimodale améliore les scores | RCAEval metrics-only vs MM-strict, 5 seeds | **NON CONFIRMÉ** sur RCAEval |
 | P5 | Nos modèles dépassent les baselines publiées | Comparaison aux 4 baselines BARO/E-Diag/CausaRank/MicroRCA | **OUI** sur trainticket/sockshop ; **partiel** ailleurs |
 
-### 3.1 Analyse de P1 - Avantage asymptotique STA
+### 3.1 Analyse de P1 - Précision de STA à grand N
 
 À N=20, GATv2 devance légèrement STA (0.828 vs 0.805 en Avg@1), mais avec une variance bien inférieure. À N=20, k≈N : le sous-graphe sélectionné couvre presque tout le graphe, et l'avantage de la sélection ne s'exprime pas encore.
 
-À partir de N=50, STA prend la tête et creuse l'écart : à N=100, STA (0.553) vs GATv2 (0.490), soit +6,3 points. La complexité réduite se traduit par moins d'overfitting et une meilleure généralisation sur les grandes topologies.
+À partir de N=50, STA prend la tête et creuse l'écart : à N=100, STA (0.553) vs GATv2 (0.490), soit +6,3 points. La sélection pourrait limiter l'overfitting et améliorer la généralisation sur les grandes topologies.
 
-**P1 confirmé.** L'avantage asymptotique est réel et mesurable dès N=50.
+**P1 confirmé pour la précision.** L'avantage est mesurable dès N=50. Aucun avantage de vitesse n'est démontré.
 
 ### 3.2 Analyse de P2 - Transfert sur les données réelles
 
@@ -280,18 +280,18 @@ Il n'y a pas de modèle universellement supérieur. Le choix optimal dépend du 
 
 | Contexte | Modèle recommandé | Justification |
 |---|---|---|
-| Grand graphe N ≥ 50, métriques uniquement | **STA** | Avantage O(N+k²) confirmé expérimentalement (§4.1) |
+| Grand graphe N ≥ 50, métriques uniquement | **STA** | Avantage en Avg@1 en simulé (§4.1) ; O(N+k²) reste théorique |
 | Petit graphe N ≤ 10, métriques uniquement | **STA ≈ GATv2** | Écart non significatif, instabilité similaire |
 | Dataset avec pannes diffuses (ex. online-boutique) | **GATv2** | Attention douce mieux adaptée aux cascades multi-hop |
 | Cluster K8s réel, métriques seulement, top-3 important | **GATv2** | Avg@3/Avg@5 nettement supérieurs sur ObservIT |
 | Cluster K8s réel, logs + traces disponibles | **STA-MM** | Seul modèle avec gain MM sur cluster (Avg@1=0.772) |
 | Données RCAEval publiques + modalités | Éviter MM | Résultat négatif robuste, variance élevée |
 | Gray failures (pannes dégradées, signal faible) | **GATv2 + gray_failure_detector** | STA peut rater la RC si elle sort du top-k |
-| Contrainte de latence forte (inférence temps réel) | **STA** | ~3.4 ms vs ~3.0 ms à N=100 (comparable), mais scalabilité meilleure |
+| Contrainte de latence forte (inférence temps réel) | **STA** | ~3.4 ms vs ~3.0 ms à N=100 (comparable) ; l'avantage O(N+k²) reste théorique, voir `results/scaling_benchmark.json` |
 
 ### Synthèse
 
-Sur les données simulées à grand N : **STA gagne**. Sur les données réelles à petit N et structure diffuse : **GATv2 est compétitif ou supérieur**. Sur cluster réel avec modalités enrichies : **STA-MM se distingue**. L'hypothèse initiale - STA > GATv2 universellement - est nuancée : la supériorité asymptotique est réelle, mais le régime RCAEval (N=5) n'est pas le régime où elle s'exprime.
+Sur les données simulées à grand N : **STA gagne**. Sur les données réelles à petit N et structure diffuse : **GATv2 est compétitif ou supérieur**. Sur cluster réel avec modalités enrichies : **STA-MM se distingue**. L'hypothèse initiale - STA > GATv2 universellement - est nuancée : la supériorité en précision à grand N est observée, mais le régime RCAEval (N=5) n'est pas le régime où elle s'exprime.
 
 ---
 
@@ -434,7 +434,7 @@ Les données cluster ont été collectées via `scripts/run_sockshop_campaign.sh
 
 ### Trois takeaways
 
-**1. L'avantage asymptotique de STA est réel, mais se manifeste uniquement à grand N.**
+**1. L'avantage en précision de STA apparaît uniquement à grand N.**
 Sur les datasets simulés (N≥50), STA dépasse GATv2 de façon constante et significative (+6 points à N=100). Sur les datasets RCAEval (N=5), l'écart s'efface : les deux modèles sont comparables, avec une légère dominance de GATv2 sur les topologies à pannes diffuses. L'hypothèse de départ est confirmée dans son domaine de validité (grand N), et clairement délimitée dans ses conditions limites (petit N).
 
 **2. La fusion multimodale n'améliore pas les scores sur RCAEval, mais montre un potentiel sur cluster.**

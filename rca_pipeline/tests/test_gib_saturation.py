@@ -1,4 +1,4 @@
-"""Regression tests for the GIB warmup collapse (README §5.4, fixed in A3).
+"""Regression tests for the GIB warmup collapse (see CONTRIBUTING.md, fixed in A3).
 
 With k == N the GIB target rate is 1.0: the KL term against Bernoulli(1-eps)
 explodes for any mask probability < 1 and saturates the selector. These

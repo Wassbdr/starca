@@ -1,3 +1,4 @@
+import io
 import json
 import sys
 
@@ -46,11 +47,17 @@ def test_cli_json_and_actionable_error(metrics, capsys, monkeypatch):
     candidates = json.loads(capsys.readouterr().out)
     assert len(candidates) == 1
     assert candidates[0]["service"] == rank(case, top_k=1)[0].service
-    monkeypatch.setattr(sys, "argv", ["rca", "rank", str(csv)])
+    # Without a start the CLI estimates it and says so; too few rows still ask for it.
+    monkeypatch.setattr(sys, "argv", ["rca", "rank", str(csv), "--json"])
+    main()
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)
+    assert "Incident start estimated at 10; pass --start to set it" in captured.err
+    pd.read_csv(csv).head(3).to_csv(csv, index=False)
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
-    assert "Set inject_time" in capsys.readouterr().err
+    assert "Set inject_time (--start)" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("command,option", [("data", "--suites"), ("bench", "--split")])
@@ -85,3 +92,36 @@ def test_bench_restarts_once_with_pinned_numerics(monkeypatch):
     monkeypatch.setattr(common.os, "environ", env)
     common.reexec_with_pinned_numerics("rca_pipeline.bench", [])
     assert len(calls) == 1
+
+
+def test_cli_version_and_help_explain_every_option(capsys, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["rca", "--version"])
+    with pytest.raises(SystemExit):
+        main()
+    assert capsys.readouterr().out.startswith("rca ")
+    monkeypatch.setattr(sys, "argv", ["rca", "rank", "--help"])
+    with pytest.raises(SystemExit):
+        main()
+    out = capsys.readouterr().out
+    assert "standard input" in out and "Number of services" in out and "example:" in out
+
+
+def test_cli_reads_standard_input(metrics, capsys, monkeypatch):
+    _, csv, _ = metrics
+    monkeypatch.setattr(sys, "stdin", io.StringIO(csv.read_text()))
+    monkeypatch.setattr(sys, "argv", ["rca", "rank", "-", "--start", "10", "--json"])
+    main()
+    assert json.loads(capsys.readouterr().out)[0]["service"] == rank(csv, inject_time=10)[0].service
+
+
+@pytest.mark.parametrize("content", ["", "time,cart_cpu\n"])
+def test_cli_empty_export_says_what_to_do(tmp_path, capsys, monkeypatch, content):
+    path = tmp_path / "export.csv"
+    path.write_text(content)
+    for source in (str(path), "-"):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(content))
+        monkeypatch.setattr(sys, "argv", ["rca", "rank", source, "--start", "10"])
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+        assert "holds no readings: supply a header line" in capsys.readouterr().err

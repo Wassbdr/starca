@@ -8,14 +8,15 @@ export PYTHONHASHSEED=0 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 SHOWCASE_CASE=$(rca data --demo --root "${RCA_DATA:-$HOME/data/rcaeval}")
 export SHOWCASE_CASE
 mkdir -p showcase/build
-rca rank "$SHOWCASE_CASE" --top-k 1000 --json > showcase/build/sta.json
+for method in sta nsigma baro; do
+  rca rank "$SHOWCASE_CASE" --top-k 1000 --method "$method" --json > "showcase/build/$method.json"
+done
 python showcase/figures.py
 vhs showcase/demo.tape
 
-ffmpeg -y -loglevel error -filter_complex_threads 1 -i showcase/build/terminal.mp4 \
-  -loop 1 -t 8 -i showcase/latency_vs_n.png \
-  -filter_complex "[0:v]scale=1280:720,fps=15,setsar=1,format=yuv420p[a];[1:v]scale=1280:720,fps=15,setsar=1,format=yuv420p[b];[a][b]concat=n=2:v=1[v]" \
-  -map "[v]" -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart showcase/demo.mp4
+ffmpeg -y -loglevel error -filter_threads 1 -i showcase/build/terminal.mp4 \
+  -vf "scale=1280:720,fps=15,setsar=1,format=yuv420p" \
+  -c:v libx264 -pix_fmt yuv420p -crf 23 -movflags +faststart showcase/demo.mp4
 ffmpeg -y -loglevel error -filter_threads 1 -i showcase/demo.mp4 \
   -vf "fps=8,scale=1024:-1,split[s0][s1];[s0]palettegen=max_colors=96[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5" \
   showcase/demo.gif

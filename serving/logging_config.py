@@ -1,6 +1,6 @@
 """Structured logging for the serving stack (stdlib only, no extra deps).
 
-``LOG_FORMAT=json`` (default in containers) emits one JSON object per line -
+``LOG_FORMAT=json`` (default in the container images and compose) emits one JSON object per line -
 directly ingestible by Loki/promtail. ``LOG_FORMAT=text`` keeps the classic
 human-readable format for local runs.
 
@@ -56,3 +56,10 @@ def configure_logging() -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level)
+
+    if fmt == "json":
+        # uvicorn installs its own text handlers; a log collector needs one format.
+        for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+            server = logging.getLogger(name)
+            server.handlers.clear()
+            server.propagate = True

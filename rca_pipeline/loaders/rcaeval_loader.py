@@ -158,7 +158,6 @@ class RCAEvalLoader:
         # Resolve the dataset identifier expected by RCAEval Python API.
         # Prefer upstream layout id if available.
         alias = DATASET_LAYOUT_ALIASES.get(dataset_name)
-        api_dataset_name = dataset_name
         if alias and alias.get("api_names"):
             # We try all API names in order (the API will raise if unknown).
             api_dataset_names = alias["api_names"]
@@ -286,7 +285,6 @@ class RCAEvalLoader:
 
         node_names = sorted({s for s, _, _ in service_dirs})
         N = len(node_names)
-        name_to_idx = {n: i for i, n in enumerate(node_names)}
         edge_index = self._default_edge_index(N)
 
         # Helper to load a single case instance.
@@ -311,10 +309,7 @@ class RCAEvalLoader:
             """
             Extract x_logs [N, 8] from logs.csv via log_feature_extractor.
             """
-            try:
-                from log_feature_extractor import extract_log_features_batch
-            except ModuleNotFoundError:
-                from rca_pipeline.log_feature_extractor import extract_log_features_batch
+            from rca_pipeline.log_feature_extractor import extract_log_features_batch
 
             logs_path = inst_dir / "logs.csv"
             if not logs_path.exists():
@@ -427,10 +422,7 @@ class RCAEvalLoader:
             """
             Extract x_traces [N, 6] from traces.csv via trace_feature_extractor.
             """
-            try:
-                from trace_feature_extractor import Span, extract_trace_features_batch
-            except ModuleNotFoundError:
-                from rca_pipeline.trace_feature_extractor import Span, extract_trace_features_batch
+            from rca_pipeline.trace_feature_extractor import Span, extract_trace_features_batch
 
             traces_path = inst_dir / "traces.csv"
             if not traces_path.exists():
@@ -517,7 +509,9 @@ class RCAEvalLoader:
                 # Memoized depth
                 memo_depth: Dict[str, int] = {}
 
-                def compute_depth(sid: str) -> int:
+                def compute_depth(
+                    sid: str, rows: Dict = rows, memo_depth: Dict[str, int] = memo_depth
+                ) -> int:
                     if sid in memo_depth:
                         return memo_depth[sid]
                     row = rows.get(sid)
@@ -535,7 +529,7 @@ class RCAEvalLoader:
                     if parent_sid_s not in rows:
                         memo_depth[sid] = 0
                         return 0
-                    memo_depth[sid] = compute_depth(parent_sid_s) + 1
+                    memo_depth[sid] = compute_depth(parent_sid_s, rows, memo_depth) + 1
                     return memo_depth[sid]
 
                 for sid, row in rows.items():

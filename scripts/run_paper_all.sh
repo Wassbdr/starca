@@ -390,12 +390,8 @@ if [[ $DRY_RUN -eq 0 ]]; then
   cat "$SHA_OUT" | tee -a "$LOG"
 
   # Regenerate canonical manifest
-  if run python -m rca_pipeline.results_manifest \
-        --repo-root . \
-        --output "$OUT_DIR/canonical_results_manifest.json"; then
+  if run python -m rca_pipeline.provenance build; then
     log "Canonical manifest regenerated"
-    sha256sum "$OUT_DIR/canonical_results_manifest.json" \
-      > "$OUT_DIR/canonical_results_manifest.json.sha256"
   else
     err "Canonical manifest regeneration FAILED"
   fi

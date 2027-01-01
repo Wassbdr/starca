@@ -36,7 +36,7 @@ done
 
 Run `make bench` in the STA environment. Outputs are `benchmarks/results.md` and `benchmarks/demo_reference.json` (tracked), and `benchmarks/prior.json` with every case (kept local, 10 MB); reference predictions are cached outside the checkout. The run restarts itself once with the pinned numeric settings described in [reproducibility](reproducibility.md).
 
-The default variant, `prior`, adds an all-metric change prior to the fitted median and IQR design. It was selected on RE1 with seeds 7, 42 and 123 and frozen before RE2 and RE3 were scored. To reproduce the experiments in order:
+The default variant, `prior`, adds an all-metric change prior to the fitted median and IQR design. It was selected on RE1 with seeds 7, 42 and 123 before RE2 and RE3 were scored. RE2 was then used for one more choice: the later variant `ratio` scored better on RE1, and `prior` stayed the default because `ratio` scored worse on RE2 Train Ticket. To reproduce the experiments in order:
 
 ```sh
 for variant in baseline relative onset tails; do

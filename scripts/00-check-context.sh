@@ -1,11 +1,11 @@
 #!/bin/bash
 ##############################################
 # Vérification du contexte Kubernetes
-# S'assure qu'on cible bien observit-cluster1
+# S'assure qu'on cible bien rca-lab
 ##############################################
 set -e
 
-EXPECTED_CONTEXT="observit-cluster1"
+EXPECTED_CONTEXT="${EXPECTED_CONTEXT:-rca-lab}"
 CURRENT_CONTEXT=$(kubectl config current-context 2>/dev/null || echo "NONE")
 
 echo "=== Vérification du contexte Kubernetes ==="

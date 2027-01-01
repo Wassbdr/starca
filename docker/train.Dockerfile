@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.6
-# Training / retraining image: full rca_pipeline + CPU torch + mlflow.
+# Training / retraining image: full rca_pipeline + CPU torch + mlflow + Evidently (drift job).
 # Used by the retraining CronJob (M2.5) and as the initContainer that
 # downloads the model bundle from the registry (M2.3c). Build from repo root:
 #   docker build -f docker/train.Dockerfile -t rca-sta-train .
@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc git && \
     pip install --user --no-cache-dir \
         torch==2.2.2 --index-url https://download.pytorch.org/whl/cpu && \
     pip install --user --no-cache-dir torch_geometric==2.4.0 && \
-    pip install --user --no-cache-dir -e ".[tracking]" -c constraints-cpu.txt
+    pip install --user --no-cache-dir -e ".[tracking,monitoring]" -c constraints-cpu.txt
 
 FROM python:3.11-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git && \
